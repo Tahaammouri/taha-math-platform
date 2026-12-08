@@ -102,7 +102,7 @@
 
         <!-- Main Admin Body -->
         <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full grid grid-cols-1 lg:grid-cols-4 gap-8" dir="rtl">
-            
+
             <!-- Sidebar Controls -->
             <div class="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-6 h-fit">
                 <h3 class="font-bold text-lg border-b pb-3 border-slate-100 dark:border-slate-700">شجرة المحتوى الإدارية</h3>
@@ -138,6 +138,79 @@
                     </div>
                     <div id="student-requests-container" class="space-y-3">
                         <p class="text-sm text-slate-500">جاري تحميل طلبات الطلاب...</p>
+                    </div>
+                </div>
+
+                <!-- قسم بنك الأسئلة المركزي ومولد الاختبارات والإحصاءات -->
+                <div class="bg-white dark:bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-4 border-slate-100 dark:border-slate-700">
+                        <div>
+                            <h2 class="text-xl font-bold text-indigo-600"><i class="fa-solid fa-database ml-2"></i>بنك الأسئلة ومولد الاختبارات والإحصاءات</h2>
+                            <p class="text-xs text-slate-500 mt-1">أضف أسئلة لنظام التمارين العشوائية (5 أسئلة) وأنشئ اختبارات محفوظة في Firestore</p>
+                        </div>
+                        <button type="button" onclick="refreshAdminAnalytics()" class="bg-slate-100 dark:bg-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold">
+                            <i class="fa-solid fa-chart-pie ml-1"></i> تحديث الإحصاءات
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
+                        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-700/40">
+                            <div id="stat-q-count" class="text-xl font-extrabold text-indigo-600">0</div>
+                            <div class="text-xs text-slate-500">أسئلة البنك</div>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-700/40">
+                            <div id="stat-quiz-count" class="text-xl font-extrabold text-emerald-600">0</div>
+                            <div class="text-xs text-slate-500">الاختبارات</div>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-700/40">
+                            <div id="stat-student-count" class="text-xl font-extrabold text-blue-600">0</div>
+                            <div class="text-xs text-slate-500">الطلاب</div>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-700/40">
+                            <div id="stat-top-lesson" class="text-xs font-bold text-amber-600 truncate">—</div>
+                            <div class="text-xs text-slate-500 mt-1">الأكثر مشاهدة</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="space-y-3 bg-slate-50 dark:bg-slate-700/30 p-4 rounded-2xl">
+                            <h3 class="font-bold text-sm text-indigo-600">إضافة سؤال إلى بنك الأسئلة</h3>
+                            <div class="grid grid-cols-2 gap-2">
+                                <select id="qb-type" class="p-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs">
+                                    <option value="mcq">اختيار من متعدد</option>
+                                    <option value="tf">صح أو خطأ</option>
+                                    <option value="fill">أكمل الفراغ</option>
+                                    <option value="short">سؤال قصير</option>
+                                    <option value="math">مسألة رياضية</option>
+                                </select>
+                                <select id="qb-difficulty" class="p-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs">
+                                    <option value="easy">سهل</option>
+                                    <option value="medium">متوسط</option>
+                                    <option value="hard">متقدم</option>
+                                </select>
+                            </div>
+                            <input type="text" id="qb-category" placeholder="التصنيف (مثال: معادلات أو هندسة)" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs">
+                            <textarea id="qb-question" rows="2" placeholder="نص السؤال (يدعم LaTeX مثل $\frac{1}{2}$)" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-mono"></textarea>
+                            <textarea id="qb-options" rows="2" placeholder="الخيارات مفصولة بفاصلة (مثال: 2, 4, 6, 8)" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs"></textarea>
+                            <input type="text" id="qb-answer" placeholder="الإجابة الصحيحة" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs">
+                            <input type="text" id="qb-explanation" placeholder="شرح الحل (اختياري)" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs">
+                            <button type="button" onclick="saveToQuestionBank()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-xs font-bold">
+                                حفظ السؤال في البنك
+                            </button>
+                        </div>
+
+                        <div class="space-y-3 bg-slate-50 dark:bg-slate-700/30 p-4 rounded-2xl">
+                            <h3 class="font-bold text-sm text-emerald-600">مولد الاختبارات التلقائي</h3>
+                            <input type="text" id="qz-title" value="اختبار الوحدة الأولى" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs">
+                            <div>
+                                <label class="block text-xs text-slate-500 mb-1">عدد الأسئلة العشوائية</label>
+                                <input type="number" id="qz-count" value="10" min="1" max="50" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs">
+                            </div>
+                            <button type="button" onclick="generateRandomQuizDoc()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-bold">
+                                إنشاء وحفظ الاختبار في Firestore
+                            </button>
+                            <div id="qz-generated-list" class="space-y-1.5 pt-2 text-xs"></div>
+                        </div>
                     </div>
                 </div>
 
@@ -229,7 +302,6 @@
                 <button type="button" onclick="previewExerciseContent()" class="text-xs bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-lg font-semibold hover:bg-emerald-100 transition"><i class="fa-solid fa-eye ml-1"></i> معاينة التمرين</button>
             </div>
 
-            <!-- شريط الإدراج الرياضي السريع للتمارين -->
             <div class="bg-slate-50 dark:bg-slate-700/50 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-600 space-y-1.5">
                 <div class="text-[11px] font-bold text-slate-500 dark:text-slate-300">اضغط داخل السؤال أو الخيار ثم اختر الرمز أو الصق الصورة (Ctrl + V):</div>
                 <div class="flex flex-wrap gap-1.5" dir="ltr">
@@ -330,7 +402,112 @@
             panelWrapper.classList.remove('hidden');
             await loadGradesDropdown();
             await loadStudentRequests();
+            await refreshAdminAnalytics();
         });
+
+        async function saveToQuestionBank() {
+            const gradeId = document.getElementById('admin-grade-select')?.value || '';
+            const unitId = document.getElementById('target-unit-select')?.value || '';
+            const type = document.getElementById('qb-type').value;
+            const difficulty = document.getElementById('qb-difficulty').value;
+            const category = document.getElementById('qb-category').value.trim() || 'عام';
+            const question = document.getElementById('qb-question').value.trim();
+            const rawOpts = document.getElementById('qb-options').value.trim();
+            const correctAnswer = document.getElementById('qb-answer').value.trim();
+            const explanation = document.getElementById('qb-explanation').value.trim();
+
+            if (!question || !correctAnswer) {
+                alert('يرجى إدخال نص السؤال والإجابة الصحيحة.');
+                return;
+            }
+
+            const options = type === 'tf'
+                ? ['صح', 'خطأ']
+                : (type === 'mcq' && rawOpts ? rawOpts.split(',').map(s => s.trim()).filter(Boolean) : []);
+
+            await db.collection('questionBank').add({
+                gradeId, unitId, lessonId: '',
+                type, difficulty, category, question,
+                options, correctAnswer, explanation,
+                wrongCount: 0, attemptsCount: 0
+            });
+
+            document.getElementById('qb-question').value = '';
+            document.getElementById('qb-options').value = '';
+            document.getElementById('qb-answer').value = '';
+            document.getElementById('qb-explanation').value = '';
+            await refreshAdminAnalytics();
+            alert('تم حفظ السؤال في بنك الأسئلة.');
+        }
+
+        async function generateRandomQuizDoc() {
+            const title = document.getElementById('qz-title').value.trim() || 'اختبار عشوائي';
+            const count = parseInt(document.getElementById('qz-count').value, 10) || 10;
+            const gradeId = document.getElementById('admin-grade-select')?.value || '';
+            const unitId = document.getElementById('target-unit-select')?.value || '';
+
+            const snap = await db.collection('questionBank').get();
+            let pool = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            if (gradeId) {
+                const byGrade = pool.filter(q => q.gradeId === gradeId);
+                if (byGrade.length > 0) pool = byGrade;
+            }
+            if (pool.length === 0) {
+                alert('لا توجد أسئلة كافية في بنك الأسئلة.');
+                return;
+            }
+
+            const picked = [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(count, pool.length));
+            await db.collection('quizzes').add({
+                title, gradeId, unitId,
+                questionIds: picked.map(q => q.id),
+                questionsCount: picked.length,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+
+            await refreshAdminAnalytics();
+            alert(`تم إنشاء "${title}" بـ ${picked.length} سؤال.`);
+        }
+
+        async function refreshAdminAnalytics() {
+            const [qSnap, quizSnap, uSnap] = await Promise.all([
+                db.collection('questionBank').get(),
+                db.collection('quizzes').get(),
+                db.collection('users').get()
+            ]);
+
+            document.getElementById('stat-q-count').textContent = qSnap.size;
+            document.getElementById('stat-quiz-count').textContent = quizSnap.size;
+            document.getElementById('stat-student-count').textContent =
+                uSnap.docs.filter(d => d.data().role !== 'admin').length;
+
+            let topTitle = '—';
+            let maxViews = -1;
+            const gradesSnap = await db.collection('grades').get();
+            for (const gDoc of gradesSnap.docs) {
+                const booksSnap = await gDoc.ref.collection('books').get();
+                for (const bDoc of booksSnap.docs) {
+                    const unitsSnap = await bDoc.ref.collection('units').get();
+                    for (const uDoc of unitsSnap.docs) {
+                        const lessonsSnap = await uDoc.ref.collection('lessons').get();
+                        lessonsSnap.forEach(lDoc => {
+                            const v = lDoc.data().viewsCount || 0;
+                            if (v > maxViews) {
+                                maxViews = v;
+                                topTitle = lDoc.data().title || 'درس';
+                            }
+                        });
+                    }
+                }
+            }
+            document.getElementById('stat-top-lesson').textContent = maxViews > 0 ? `${topTitle} (${maxViews})` : '—';
+
+            const qListEl = document.getElementById('qz-generated-list');
+            qListEl.innerHTML = quizSnap.docs.slice(-5).reverse().map(d => {
+                const z = d.data();
+                return `<div class="p-2 rounded-lg bg-white dark:bg-slate-800 flex justify-between"><span>${z.title}</span><span class="font-bold text-emerald-600">${z.questionsCount} سؤال</span></div>`;
+            }).join('');
+        }
 
         async function loadStudentRequests() {
             const container = document.getElementById('student-requests-container');
@@ -730,6 +907,7 @@
                         title,
                         content: `<div dir="rtl" style="text-align: right; direction: rtl;">${content}</div>`,
                         exercises: [],
+                        viewsCount: 0,
                         order: Date.now()
                     });
 
@@ -866,7 +1044,7 @@
                         }
                         if (name === 'r' || name === 't') {
                             latex += child.textContent;
-                        } 
+                        }
                         else if (name === 'd') {
                             let dPr = child.getElementsByTagNameNS("*", "dPr")[0];
                             let begNode = dPr ? dPr.getElementsByTagNameNS("*", "begChr")[0] : null;
@@ -897,7 +1075,7 @@
                             let num = parse(child.getElementsByTagNameNS("*", "num")[0]);
                             let den = parse(child.getElementsByTagNameNS("*", "den")[0]);
                             latex += `\\frac{${num}}{${den}}`;
-                        } 
+                        }
                         else if (name === 'rad') {
                             let deg = child.getElementsByTagNameNS("*", "deg")[0];
                             let e = child.getElementsByTagNameNS("*", "e")[0];
@@ -908,7 +1086,7 @@
                             } else {
                                 latex += `\\sqrt{${eText}}`;
                             }
-                        } 
+                        }
                         else if (name === 'sup' || name === 'sSup') {
                             let eNodes = child.getElementsByTagNameNS("*", "e");
                             let supNodes = child.getElementsByTagNameNS("*", "sup");
@@ -920,7 +1098,7 @@
                             if (!baseText && child.childNodes[0]) baseText = parse(child.childNodes[0]);
                             if (!supText && child.childNodes[1]) supText = extractText(child.childNodes[1]) || parse(child.childNodes[1]);
                             latex += `{${baseText || ''}}^{${supText || ''}}`;
-                        } 
+                        }
                         else if (name === 'sub' || name === 'sSub') {
                             let eNodes = child.getElementsByTagNameNS("*", "e");
                             let subNodes = child.getElementsByTagNameNS("*", "sub");
@@ -1228,3 +1406,10 @@
     </script>
 </body>
 </html>
+```[cite: 1]
+
+<ElicitationsGroup message="هل تحتاج مساعدة في أي خطوة الآن؟">
+  <Elicitation label="كيف أستبدل الملفات؟" query="اشرح لي خطوة بخطوة كيف أستبدل كود admin.html و index.html في GitHub."/>
+  <Elicitation label="أين ألصق قواعد Firestore؟" query="أين ألصق قواعد Firestore Security Rules داخل موقع Firebase بالضبط؟"/>
+  <Elicitation label="اختبار التمارين العشوائية" query="كيف أختبر ميزة تدرب الآن 5 أسئلة عشوائية بعد رفع الملفات؟"/>
+</ElicitationsGroup>

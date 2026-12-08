@@ -54,14 +54,12 @@
                 <a href="#" onclick="showSection('grades')" class="nav-link hover:text-indigo-600 dark:text-indigo-400 transition">الصفوف الدراسية</a>
                 <a href="#" onclick="showSection('about')" class="nav-link hover:text-indigo-600 dark:text-indigo-400 transition">من نحن</a>
                 <a href="#" onclick="showSection('contact')" class="nav-link hover:text-indigo-600 dark:text-indigo-400 transition">اتصل بنا</a>
-                <!-- زر لوحة التحكم مخفي افتراضياً ويظهر فقط للمدير المسجل -->
                 <a id="admin-dashboard-link" href="admin.html" class="hidden bg-indigo-600 text-white px-3.5 py-2 rounded-lg hover:bg-indigo-700 transition">
                     <i class="fa-solid fa-gauge-high ml-1"></i> لوحة التحكم
                 </a>
             </nav>
 
             <div class="flex items-center gap-3">
-                <!-- شريط الطالب العلوي بعد تسجيل الدخول -->
                 <div id="student-top-bar" class="hidden items-center gap-2 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-700 px-3 py-1.5 rounded-xl">
                     <span class="text-xs font-bold text-indigo-700 dark:text-indigo-300">
                         <i class="fa-solid fa-user-graduate ml-1"></i>
@@ -84,19 +82,16 @@
         </div>
     </header>
 
-    <!-- تنبيه حالة الطالب (بانتظار الموافقة / مرفوض) -->
     <div id="student-status-banner" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 w-full"></div>
 
-    <!-- Main Dynamic Content Container -->
     <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
-        
         <!-- SECTION: HOME -->
         <section id="section-home" class="space-y-12">
             <div class="bg-gradient-to-r from-indigo-600 to-blue-600 rounded-3xl p-8 md:p-12 text-white shadow-xl relative overflow-hidden">
                 <div class="relative z-10 max-w-2xl space-y-4">
                     <span class="bg-indigo-500/40 text-indigo-100 text-xs font-semibold px-3 py-1 rounded-full">منصة تعليمية مجانية بالكامل</span>
                     <h2 class="text-3xl md:text-5xl font-extrabold tracking-tight leading-tight">تعلم الرياضيات بمتعة وسهولة للصفوف السابع، الثامن، والتاسع</h2>
-                    <p class="text-indigo-100 text-base md:text-lg">شرح مبسط، تمارين تفاعلية، ودعم كامل للمعادلات الرياضية والهندسة وفق المنهاج السوري.</p>
+                    <p class="text-indigo-100 text-base md:text-lg">شرح مبسط، تمارين عشوائية متجددة، ودعم كامل للمعادلات الرياضية والهندسة وفق المنهاج السوري.</p>
                     <div id="home-student-actions" class="pt-4 flex flex-wrap gap-3">
                         <button onclick="showSection('grades')" class="bg-white text-indigo-600 font-bold px-6 py-3 rounded-xl shadow-lg hover:bg-indigo-50 transition">ابدأ التعلم الآن</button>
                         <button id="btn-open-register" onclick="openStudentRegisterModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition">
@@ -126,15 +121,15 @@
                 </div>
                 <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 space-y-3">
                     <div class="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl font-bold">
-                        <i class="fa-solid fa-pen-to-square"></i>
+                        <i class="fa-solid fa-shuffle"></i>
                     </div>
-                    <h3 class="text-lg font-bold">تمارين تفاعلية فورية</h3>
-                    <p class="text-sm text-slate-500 dark:text-slate-400">تمارين مرتبطة بكل درس مع تصحيح فوري وتوضيح الإجابة الصحيحة.</p>
+                    <h3 class="text-lg font-bold">تمارين عشوائية متجددة</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">5 أسئلة عشوائية في كل جلسة تدريب تتغير عند إعادة المحاولة مع تصحيح فوري.</p>
                 </div>
             </div>
         </section>
 
-        <!-- SECTION: GRADES & CONTENT BROWSER -->
+        <!-- SECTION: GRADES -->
         <section id="section-grades" class="hidden space-y-8">
             <div id="breadcrumb" class="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
                 <a href="#" onclick="showSection('grades'); loadGradesView();" class="hover:text-indigo-600">الصفوف الدراسية</a>
@@ -171,8 +166,30 @@
                 <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl font-medium transition">إرسال الرسالة</button>
             </form>
         </section>
-
     </main>
+
+    <!-- نافذة التمارين العشوائية (5 أسئلة) -->
+    <div id="random-practice-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 overflow-y-auto" dir="rtl">
+        <div class="bg-white dark:bg-slate-800 w-full max-w-2xl rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-5 my-8">
+            <div class="flex justify-between items-center border-b pb-3 border-slate-100 dark:border-slate-700">
+                <div>
+                    <h3 class="text-lg font-bold text-indigo-600"><i class="fa-solid fa-shuffle ml-1"></i> تدرب الآن (5 أسئلة عشوائية)</h3>
+                    <p id="practice-meta-info" class="text-xs text-slate-500 mt-0.5"></p>
+                </div>
+                <button onclick="closeRandomPracticeModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div id="random-practice-body" class="space-y-4"></div>
+            <div class="flex flex-wrap justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-700">
+                <button onclick="startNewRandomPractice()" class="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition">
+                    <i class="fa-solid fa-rotate ml-1"></i> إعادة المحاولة بمجموعة جديدة
+                </button>
+                <button onclick="gradeRandomPractice()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition">
+                    <i class="fa-solid fa-check-double ml-1"></i> تسليم وتصحيح التمارين
+                </button>
+            </div>
+            <div id="random-practice-result" class="text-sm font-bold"></div>
+        </div>
+    </div>
 
     <!-- Student Register Modal -->
     <div id="student-register-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 overflow-y-auto" dir="rtl">
@@ -253,7 +270,6 @@
         </div>
     </div>
 
-    <!-- Footer -->
     <footer class="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 py-6 mt-12 text-center text-sm text-slate-500">
         <p class="text-center">جميع الحقوق محفوظة © 2026 - منصة الأستاذ طه للرياضيات</p>
     </footer>
@@ -277,6 +293,10 @@
         let isAuthorizedAdmin = false;
         let currentStudentProfile = null;
         let isRegisteringStudent = false;
+
+        let currentPracticePool = [];
+        let currentPracticeSample = [];
+        let currentPracticeLessonId = null;
 
         function normalizeGradeName(str) {
             return String(str || '').trim().replace(/\s+/g, ' ');
@@ -326,15 +346,37 @@
             const authStatus = document.getElementById('admin-auth-status');
             currentStudentProfile = null;
 
-            if (user && user.email && user.email.toLowerCase() === AUTHORIZED_ADMIN_EMAIL.toLowerCase()) {
-                isAuthorizedAdmin = true;
-                dashLink.classList.remove('hidden');
-                authStatus.innerHTML = `
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-check-circle ml-1"></i> المدير متصل</span>
-                        <button onclick="logoutAdmin()" class="text-xs bg-rose-50 text-rose-600 px-2.5 py-1.5 rounded-lg hover:bg-rose-100 transition">خروج</button>
-                    </div>
-                `;
+            if (user) {
+                let roleFromDb = null;
+                try {
+                    const uDoc = await db.collection('users').doc(user.uid).get();
+                    if (uDoc.exists) {
+                        currentStudentProfile = uDoc.data();
+                        roleFromDb = currentStudentProfile.role;
+                    }
+                } catch (e) {
+                    currentStudentProfile = null;
+                }
+
+                const isAdminEmail = user.email && user.email.toLowerCase() === AUTHORIZED_ADMIN_EMAIL.toLowerCase();
+                if (isAdminEmail || roleFromDb === 'admin') {
+                    isAuthorizedAdmin = true;
+                    dashLink.classList.remove('hidden');
+                    authStatus.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-check-circle ml-1"></i> المدير متصل</span>
+                            <button onclick="logoutAdmin()" class="text-xs bg-rose-50 text-rose-600 px-2.5 py-1.5 rounded-lg hover:bg-rose-100 transition">خروج</button>
+                        </div>
+                    `;
+                } else {
+                    isAuthorizedAdmin = false;
+                    dashLink.classList.add('hidden');
+                    authStatus.innerHTML = `
+                        <button onclick="openAdminLoginModal()" class="text-xs bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 px-3 py-2 rounded-lg font-medium transition">
+                            <i class="fa-solid fa-lock ml-1"></i> دخول المدير
+                        </button>
+                    `;
+                }
             } else {
                 isAuthorizedAdmin = false;
                 dashLink.classList.add('hidden');
@@ -343,40 +385,19 @@
                         <i class="fa-solid fa-lock ml-1"></i> دخول المدير
                     </button>
                 `;
-
-                if (user && !isRegisteringStudent) {
-                    try {
-                        const uDoc = await db.collection('users').doc(user.uid).get();
-                        if (uDoc.exists) {
-                            currentStudentProfile = uDoc.data();
-                        }
-                    } catch (e) {
-                        currentStudentProfile = null;
-                    }
-                }
             }
 
             updateStudentHeaderUI();
-
             const gradesSection = document.getElementById('section-grades');
             if (gradesSection && !gradesSection.classList.contains('hidden')) {
                 loadGradesView();
             }
         });
 
-        // --- نظام تسجيل ودخول الطلاب ---
-        function openStudentRegisterModal() {
-            document.getElementById('student-register-modal').classList.remove('hidden');
-        }
-        function closeStudentRegisterModal() {
-            document.getElementById('student-register-modal').classList.add('hidden');
-        }
-        function openStudentLoginModal() {
-            document.getElementById('student-login-modal').classList.remove('hidden');
-        }
-        function closeStudentLoginModal() {
-            document.getElementById('student-login-modal').classList.add('hidden');
-        }
+        function openStudentRegisterModal() { document.getElementById('student-register-modal').classList.remove('hidden'); }
+        function closeStudentRegisterModal() { document.getElementById('student-register-modal').classList.add('hidden'); }
+        function openStudentLoginModal() { document.getElementById('student-login-modal').classList.remove('hidden'); }
+        function closeStudentLoginModal() { document.getElementById('student-login-modal').classList.add('hidden'); }
 
         async function registerStudent(e) {
             e.preventDefault();
@@ -387,62 +408,35 @@
             const gradeRequested = document.getElementById('reg-student-grade').value;
             const submitBtn = document.getElementById('btn-submit-student-reg');
 
-            if (!name || !email || !password || !gradeRequested) {
-                alert('يرجى تعبئة جميع الحقول المطلوبة.');
-                return;
-            }
             if (password !== confirmPassword) {
                 alert('كلمتا المرور غير متطابقتين.');
                 return;
             }
-            if (password.length < 6) {
-                alert('يجب أن تتكون كلمة المرور من 6 أحرف أو أرقام على الأقل.');
-                return;
-            }
-
             submitBtn.disabled = true;
             isRegisteringStudent = true;
 
             try {
                 const cred = await auth.createUserWithEmailAndPassword(email, password);
-                const uid = cred.user.uid;
-
-                const userData = {
-                    name: name,
-                    email: email,
-                    gradeRequested: gradeRequested,
+                await db.collection('users').doc(cred.user.uid).set({
+                    name,
+                    email,
+                    gradeRequested,
                     allowedGrade: null,
                     approved: false,
                     status: 'قيد الانتظار',
                     role: 'student',
+                    quizzesTaken: 0,
+                    averageScore: 0,
                     createdAt: firebase.firestore.FieldValue.serverTimestamp()
-                };
-
-                await db.collection('users').doc(uid).set(userData);
-                currentStudentProfile = { ...userData, createdAt: new Date() };
-
-                // منع الدخول المباشر للمنصة قبل الموافقة
+                });
                 await auth.signOut();
                 currentStudentProfile = null;
                 isRegisteringStudent = false;
-
                 closeStudentRegisterModal();
                 e.target.reset();
                 updateStudentHeaderUI();
                 showSection('home');
-
-                const area = document.getElementById('dynamic-content-area');
-                if (area) {
-                    area.innerHTML = `
-                        <div class="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 p-8 rounded-3xl text-center space-y-3">
-                            <i class="fa-solid fa-hourglass-half text-3xl text-amber-600"></i>
-                            <h3 class="text-xl font-bold text-amber-800 dark:text-amber-200">تم استلام طلبك بنجاح. بانتظار موافقة الأستاذ طه على الحساب.</h3>
-                            <p class="text-sm text-amber-700 dark:text-amber-300">لا يمكنك استعراض أي درس أو وحدة أو كتاب قبل اعتماد حسابك من قِبل الإدارة.</p>
-                        </div>
-                    `;
-                }
-
-                alert('تم استلام طلبك بنجاح.\nبانتظار موافقة الأستاذ طه على الحساب.');
+                alert('تم استلام طلبك بنجاح. بانتظار موافقة الأستاذ طه على الحساب.');
             } catch (err) {
                 isRegisteringStudent = false;
                 alert('حدث خطأ أثناء إنشاء الحساب: ' + (err.code || err.message));
@@ -455,21 +449,20 @@
             e.preventDefault();
             const email = document.getElementById('student-login-email').value.trim();
             const password = document.getElementById('student-login-password').value;
-
             try {
                 const cred = await auth.signInWithEmailAndPassword(email, password);
                 const uDoc = await db.collection('users').doc(cred.user.uid).get();
-
                 if (!uDoc.exists) {
-                    alert('لم يتم العثور على ملف الطالب في قاعدة البيانات.');
+                    alert('لم يتم العثور على ملف الطالب.');
                     return;
                 }
-
                 currentStudentProfile = uDoc.data();
+                await db.collection('users').doc(cred.user.uid).set({
+                    lastLogin: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
                 closeStudentLoginModal();
                 e.target.reset();
                 updateStudentHeaderUI();
-
                 if (currentStudentProfile.approved !== true) {
                     alert('حسابك بانتظار موافقة الإدارة.');
                     showSection('home');
@@ -486,38 +479,24 @@
             currentStudentProfile = null;
             updateStudentHeaderUI();
             showSection('home');
-            alert('تم تسجيل الخروج بنجاح.');
         }
 
-        // --- التحقق من صلاحية الوصول للمحتوى ---
         async function verifyContentAccess(targetGradeName = null) {
-            if (isAuthorizedAdmin) {
-                return { allowed: true };
-            }
-
+            if (isAuthorizedAdmin) return { allowed: true };
             const user = auth.currentUser;
             if (!user) {
                 alert('يرجى تسجيل الدخول أولاً للوصول إلى المحتوى التعليمي.');
                 openStudentLoginModal();
                 return { allowed: false, reason: 'unauthenticated' };
             }
-
             if (!currentStudentProfile) {
-                try {
-                    const uDoc = await db.collection('users').doc(user.uid).get();
-                    if (uDoc.exists) {
-                        currentStudentProfile = uDoc.data();
-                    }
-                } catch (e) {
-                    currentStudentProfile = null;
-                }
+                const uDoc = await db.collection('users').doc(user.uid).get();
+                if (uDoc.exists) currentStudentProfile = uDoc.data();
             }
-
             if (!currentStudentProfile || currentStudentProfile.approved !== true) {
                 alert('حسابك بانتظار موافقة الإدارة.');
                 return { allowed: false, reason: 'unapproved' };
             }
-
             if (targetGradeName) {
                 const allowedGrade = normalizeGradeName(currentStudentProfile.allowedGrade);
                 const requestedGrade = normalizeGradeName(targetGradeName);
@@ -526,28 +505,17 @@
                     return { allowed: false, reason: 'grade_mismatch' };
                 }
             }
-
             return { allowed: true };
         }
 
-        // --- دخول المدير ---
-        function openAdminLoginModal() {
-            document.getElementById('admin-login-modal').classList.remove('hidden');
-        }
-        function closeAdminLoginModal() {
-            document.getElementById('admin-login-modal').classList.add('hidden');
-        }
+        function openAdminLoginModal() { document.getElementById('admin-login-modal').classList.remove('hidden'); }
+        function closeAdminLoginModal() { document.getElementById('admin-login-modal').classList.add('hidden'); }
         async function loginAdmin(e) {
             e.preventDefault();
             const email = document.getElementById('login-email').value.trim();
             const pass = document.getElementById('login-password').value;
             try {
-                const cred = await auth.signInWithEmailAndPassword(email, pass);
-                if (cred.user.email.toLowerCase() !== AUTHORIZED_ADMIN_EMAIL.toLowerCase()) {
-                    await auth.signOut();
-                    alert('هذا الحساب غير مخول بصلاحيات الإدارة.');
-                    return;
-                }
+                await auth.signInWithEmailAndPassword(email, pass);
                 closeAdminLoginModal();
                 window.location.href = 'admin.html';
             } catch (err) {
@@ -556,7 +524,6 @@
         }
         async function logoutAdmin() {
             await auth.signOut();
-            alert('تم تسجيل الخروج بنجاح.');
         }
 
         function showSection(sectionId) {
@@ -564,9 +531,7 @@
                 document.getElementById(`section-${s}`).classList.add('hidden');
             });
             document.getElementById(`section-${sectionId}`).classList.remove('hidden');
-            if (sectionId === 'grades') {
-                loadGradesView();
-            }
+            if (sectionId === 'grades') loadGradesView();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -576,116 +541,74 @@
 
             const access = await verifyContentAccess(null);
             if (!access.allowed) {
-                if (access.reason === 'unauthenticated') {
-                    area.innerHTML = `
-                        <div class="bg-white dark:bg-slate-800 p-8 rounded-3xl border border-slate-200 dark:border-slate-700 text-center space-y-4">
-                            <i class="fa-solid fa-lock text-3xl text-indigo-600"></i>
-                            <h3 class="text-xl font-bold">يرجى تسجيل الدخول لعرض الصفوف والدروس</h3>
-                            <div class="flex justify-center gap-3 pt-2">
-                                <button onclick="openStudentLoginModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold">تسجيل دخول</button>
-                                <button onclick="openStudentRegisterModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold">إنشاء حساب</button>
-                            </div>
-                        </div>
-                    `;
-                } else {
-                    area.innerHTML = `
-                        <div class="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 p-8 rounded-3xl text-center space-y-2">
-                            <i class="fa-solid fa-hourglass-half text-3xl text-amber-600"></i>
-                            <h3 class="text-xl font-bold text-amber-800 dark:text-amber-200">حسابك بانتظار موافقة الإدارة.</h3>
-                        </div>
-                    `;
-                }
+                area.innerHTML = `
+                    <div class="bg-white dark:bg-slate-800 p-8 rounded-3xl border border-slate-200 dark:border-slate-700 text-center space-y-4">
+                        <i class="fa-solid fa-lock text-3xl text-indigo-600"></i>
+                        <h3 class="text-xl font-bold">يرجى تسجيل الدخول بحساب معتمد لعرض المحتوى</h3>
+                    </div>
+                `;
                 return;
             }
 
-            area.innerHTML = `<div class="text-center py-10 text-slate-500"><i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i><p>جاري تحميل الصفوف...</p></div>`;
-
-            try {
-                const snap = await db.collection('grades').orderBy('order', 'asc').get();
-                if (snap.empty) {
-                    area.innerHTML = `<div class="bg-white dark:bg-slate-800 p-8 rounded-3xl text-center text-slate-500">لا توجد صفوف مضافة بعد.</div>`;
-                    return;
-                }
-
-                const allowedGrade = (!isAuthorizedAdmin && currentStudentProfile)
-                    ? normalizeGradeName(currentStudentProfile.allowedGrade)
-                    : null;
-
-                let html = `<h2 class="text-2xl font-bold mb-6">اختر الصف الدراسي</h2><div class="grid grid-cols-1 md:grid-cols-3 gap-6">`;
-                let visibleCount = 0;
-
-                snap.forEach(doc => {
-                    const g = doc.data();
-                    if (allowedGrade && normalizeGradeName(g.name) !== allowedGrade) {
-                        return; // إخفاء الصفوف غير المصرح بها للطالب نهائياً
-                    }
-                    visibleCount++;
-                    html += `
-                        <div onclick="loadBooksView('${doc.id}', '${escapeJs(g.name)}')" class="bg-white dark:bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 hover:border-indigo-500 cursor-pointer transition text-center space-y-4">
-                            <div class="w-16 h-16 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 rounded-2xl flex items-center justify-center text-2xl font-bold mx-auto">
-                                <i class="fa-solid fa-graduation-cap"></i>
-                            </div>
-                            <h3 class="text-xl font-bold text-center">${g.name}</h3>
-                        </div>
-                    `;
-                });
-
-                if (visibleCount === 0) {
-                    html += `<div class="col-span-3 bg-white dark:bg-slate-800 p-8 rounded-3xl text-center text-slate-500">لا يوجد صف دراسي مخصص لحسابك حالياً.</div>`;
-                }
-
-                html += `</div>`;
-                area.innerHTML = html;
-            } catch (err) {
-                area.innerHTML = `<div class="bg-rose-50 text-rose-700 p-6 rounded-2xl">تعذر تحميل الصفوف من قاعدة البيانات.</div>`;
+            const snap = await db.collection('grades').orderBy('order', 'asc').get();
+            if (snap.empty) {
+                area.innerHTML = `<div class="bg-white dark:bg-slate-800 p-8 rounded-3xl text-center text-slate-500">لا توجد صفوف مضافة بعد.</div>`;
+                return;
             }
+
+            const allowedGrade = (!isAuthorizedAdmin && currentStudentProfile)
+                ? normalizeGradeName(currentStudentProfile.allowedGrade)
+                : null;
+
+            let html = `<h2 class="text-2xl font-bold mb-6">اختر الصف الدراسي</h2><div class="grid grid-cols-1 md:grid-cols-3 gap-6">`;
+            snap.forEach(doc => {
+                const g = doc.data();
+                if (allowedGrade && normalizeGradeName(g.name) !== allowedGrade) return;
+                html += `
+                    <div onclick="loadBooksView('${doc.id}', '${escapeJs(g.name)}')" class="bg-white dark:bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 hover:border-indigo-500 cursor-pointer transition text-center space-y-4">
+                        <div class="w-16 h-16 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 rounded-2xl flex items-center justify-center text-2xl font-bold mx-auto">
+                            <i class="fa-solid fa-graduation-cap"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-center">${g.name}</h3>
+                    </div>
+                `;
+            });
+            html += `</div>`;
+            area.innerHTML = html;
         }
 
         async function loadBooksView(gradeId, gradeName) {
             const access = await verifyContentAccess(gradeName);
             if (!access.allowed) return;
-
             const area = document.getElementById('dynamic-content-area');
             document.getElementById('breadcrumb').innerHTML = `
                 <a href="#" onclick="showSection('grades'); loadGradesView();" class="hover:text-indigo-600">الصفوف</a>
                 <i class="fa-solid fa-chevron-left text-xs"></i>
                 <span class="text-indigo-600 font-semibold">${gradeName}</span>
             `;
-            area.innerHTML = `<div class="text-center py-10 text-slate-500"><i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i><p>جاري تحميل الكتب...</p></div>`;
-
-            try {
-                const snap = await db.collection('grades').doc(gradeId).collection('books').orderBy('order', 'asc').get();
-                if (snap.empty) {
-                    area.innerHTML = `<div class="bg-white dark:bg-slate-800 p-8 rounded-3xl text-center text-slate-500">لا توجد كتب مضافة في هذا الصف بعد.</div>`;
-                    return;
-                }
-
-                let html = `<h2 class="text-2xl font-bold mb-6">كتب ${gradeName}</h2><div class="grid grid-cols-1 md:grid-cols-2 gap-6">`;
-                snap.forEach(doc => {
-                    const b = doc.data();
-                    html += `
-                        <div onclick="loadUnitsView('${gradeId}', '${escapeJs(gradeName)}', '${doc.id}', '${escapeJs(b.name)}')" class="bg-white dark:bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 hover:border-indigo-500 cursor-pointer transition flex items-center gap-6">
-                            <div class="w-16 h-16 bg-blue-50 dark:bg-blue-900/40 text-blue-600 rounded-2xl flex items-center justify-center text-2xl font-bold flex-shrink-0">
-                                <i class="fa-solid fa-book"></i>
-                            </div>
-                            <div>
-                                <h3 class="text-xl font-bold mb-1">${b.name}</h3>
-                                <p class="text-sm text-slate-500">تصفح الوحدات والدروس والتمارين</p>
-                            </div>
+            const snap = await db.collection('grades').doc(gradeId).collection('books').orderBy('order', 'asc').get();
+            let html = `<h2 class="text-2xl font-bold mb-6">كتب ${gradeName}</h2><div class="grid grid-cols-1 md:grid-cols-2 gap-6">`;
+            snap.forEach(doc => {
+                const b = doc.data();
+                html += `
+                    <div onclick="loadUnitsView('${gradeId}', '${escapeJs(gradeName)}', '${doc.id}', '${escapeJs(b.name)}')" class="bg-white dark:bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 hover:border-indigo-500 cursor-pointer transition flex items-center gap-6">
+                        <div class="w-16 h-16 bg-blue-50 dark:bg-blue-900/40 text-blue-600 rounded-2xl flex items-center justify-center text-2xl font-bold flex-shrink-0">
+                            <i class="fa-solid fa-book"></i>
                         </div>
-                    `;
-                });
-                html += `</div>`;
-                area.innerHTML = html;
-            } catch (err) {
-                area.innerHTML = `<div class="bg-rose-50 text-rose-700 p-6 rounded-2xl">تعذر تحميل الكتب.</div>`;
-            }
+                        <div>
+                            <h3 class="text-xl font-bold mb-1">${b.name}</h3>
+                            <p class="text-sm text-slate-500">تصفح الوحدات والدروس والتمارين</p>
+                        </div>
+                    </div>
+                `;
+            });
+            html += `</div>`;
+            area.innerHTML = html;
         }
 
         async function loadUnitsView(gradeId, gradeName, bookId, bookName) {
             const access = await verifyContentAccess(gradeName);
             if (!access.allowed) return;
-
             const area = document.getElementById('dynamic-content-area');
             document.getElementById('breadcrumb').innerHTML = `
                 <a href="#" onclick="showSection('grades'); loadGradesView();" class="hover:text-indigo-600">الصفوف</a>
@@ -694,118 +617,190 @@
                 <i class="fa-solid fa-chevron-left text-xs"></i>
                 <span class="text-indigo-600 font-semibold">${bookName}</span>
             `;
-            area.innerHTML = `<div class="text-center py-10 text-slate-500"><i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i><p>جاري تحميل الوحدات والدروس...</p></div>`;
+            const unitsSnap = await db.collection('grades').doc(gradeId).collection('books').doc(bookId).collection('units').orderBy('order', 'asc').get();
+            let html = `<h2 class="text-2xl font-bold mb-6">وحدات ${bookName}</h2><div class="space-y-6">`;
 
-            try {
-                const unitsSnap = await db.collection('grades').doc(gradeId).collection('books').doc(bookId).collection('units').orderBy('order', 'asc').get();
-                if (unitsSnap.empty) {
-                    area.innerHTML = `<div class="bg-white dark:bg-slate-800 p-8 rounded-3xl text-center text-slate-500">لا توجد وحدات مضافة بعد في هذا الكتاب.</div>`;
-                    return;
-                }
+            for (const unitDoc of unitsSnap.docs) {
+                const unit = unitDoc.data();
+                const lessonsSnap = await unitDoc.ref.collection('lessons').orderBy('order', 'asc').get();
+                html += `<div class="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 space-y-4">
+                    <h3 class="text-lg font-bold text-indigo-600 dark:text-indigo-400">${unit.name}</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
 
-                let html = `<h2 class="text-2xl font-bold mb-6">وحدات ${bookName}</h2><div class="space-y-6">`;
-
-                for (const unitDoc of unitsSnap.docs) {
-                    const unit = unitDoc.data();
-                    const lessonsSnap = await unitDoc.ref.collection('lessons').orderBy('order', 'asc').get();
-
+                lessonsSnap.forEach(lessonDoc => {
+                    const lesson = lessonDoc.data();
                     html += `
-                        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 space-y-4">
-                            <h3 class="text-lg font-bold text-indigo-600 dark:text-indigo-400">${unit.name}</h3>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div onclick="openLesson('${gradeId}', '${escapeJs(gradeName)}', '${bookId}', '${escapeJs(bookName)}', '${unitDoc.id}', '${lessonDoc.id}')" class="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-900/20 cursor-pointer transition flex items-center justify-between">
+                            <span class="font-medium text-sm"><i class="fa-solid fa-file-lines ml-2 text-indigo-500"></i>${lesson.title}</span>
+                            <i class="fa-solid fa-arrow-left text-xs text-slate-400"></i>
+                        </div>
                     `;
-
-                    if (lessonsSnap.empty) {
-                        html += `<p class="text-sm text-slate-400">لا توجد دروس في هذه الوحدة بعد.</p>`;
-                    } else {
-                        lessonsSnap.forEach(lessonDoc => {
-                            const lesson = lessonDoc.data();
-                            const exCount = Array.isArray(lesson.exercises) ? lesson.exercises.length : 0;
-                            const exBadge = exCount > 0 ? `<span class="bg-emerald-100 text-emerald-700 text-xs px-2 py-0.5 rounded-full mr-2">تمارين (${exCount})</span>` : '';
-                            html += `
-                                <div onclick="openLesson('${gradeId}', '${escapeJs(gradeName)}', '${bookId}', '${escapeJs(bookName)}', '${unitDoc.id}', '${lessonDoc.id}')" class="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-900/20 cursor-pointer transition flex items-center justify-between">
-                                    <span class="font-medium text-sm"><i class="fa-solid fa-file-lines ml-2 text-indigo-500"></i>${lesson.title} ${exBadge}</span>
-                                    <i class="fa-solid fa-arrow-left text-xs text-slate-400"></i>
-                                </div>
-                            `;
-                        });
-                    }
-                    html += `</div></div>`;
-                }
-
-                html += `</div>`;
-                area.innerHTML = html;
-            } catch (err) {
-                area.innerHTML = `<div class="bg-rose-50 text-rose-700 p-6 rounded-2xl">تعذر تحميل الوحدات والدروس.</div>`;
+                });
+                html += `</div></div>`;
             }
+            html += `</div>`;
+            area.innerHTML = html;
         }
 
         async function openLesson(gradeId, gradeName, bookId, bookName, unitId, lessonId) {
             const access = await verifyContentAccess(gradeName);
             if (!access.allowed) return;
-
             const area = document.getElementById('dynamic-content-area');
-            area.innerHTML = `<div class="text-center py-10 text-slate-500"><i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i><p>جاري تحميل الدرس...</p></div>`;
 
-            try {
-                const lessonDoc = await db.collection('grades').doc(gradeId)
-                    .collection('books').doc(bookId)
-                    .collection('units').doc(unitId)
-                    .collection('lessons').doc(lessonId).get();
+            const lessonRef = db.collection('grades').doc(gradeId)
+                .collection('books').doc(bookId)
+                .collection('units').doc(unitId)
+                .collection('lessons').doc(lessonId);
 
-                if (!lessonDoc.exists) {
-                    area.innerHTML = `<div class="bg-rose-50 text-rose-700 p-6 rounded-2xl">الدرس غير موجود.</div>`;
-                    return;
-                }
+            const lessonDoc = await lessonRef.get();
+            if (!lessonDoc.exists) return;
+            const lesson = lessonDoc.data();
 
-                const lesson = lessonDoc.data();
-                document.getElementById('breadcrumb').innerHTML = `
-                    <a href="#" onclick="showSection('grades'); loadGradesView();" class="hover:text-indigo-600">الصفوف</a>
-                    <i class="fa-solid fa-chevron-left text-xs"></i>
-                    <a href="#" onclick="loadUnitsView('${gradeId}', '${escapeJs(gradeName)}', '${bookId}', '${escapeJs(bookName)}')" class="hover:text-indigo-600">${bookName}</a>
-                    <i class="fa-solid fa-chevron-left text-xs"></i>
-                    <span class="text-indigo-600 font-semibold">${lesson.title}</span>
-                `;
+            // تحديث عداد المشاهدات
+            lessonRef.update({ viewsCount: firebase.firestore.FieldValue.increment(1) }).catch(() => {});
 
-                let html = `
-                    <div class="bg-white dark:bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 space-y-6">
+            document.getElementById('breadcrumb').innerHTML = `
+                <a href="#" onclick="showSection('grades'); loadGradesView();" class="hover:text-indigo-600">الصفوف</a>
+                <i class="fa-solid fa-chevron-left text-xs"></i>
+                <a href="#" onclick="loadUnitsView('${gradeId}', '${escapeJs(gradeName)}', '${bookId}', '${escapeJs(bookName)}')" class="hover:text-indigo-600">${bookName}</a>
+                <i class="fa-solid fa-chevron-left text-xs"></i>
+                <span class="text-indigo-600 font-semibold">${lesson.title}</span>
+            `;
+
+            let html = `
+                <div class="bg-white dark:bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
                         <h2 class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">${lesson.title}</h2>
-                        <div class="prose dark:prose-invert max-w-none space-y-4 leading-relaxed" dir="rtl" style="text-align: right; direction: rtl;">
-                            ${lesson.content || ''}
-                        </div>
-                `;
+                        <button onclick="openRandomPractice('${lessonId}', '${escapeJs(lesson.title)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow transition">
+                            <i class="fa-solid fa-shuffle ml-1"></i> تدرب الآن
+                        </button>
+                    </div>
+                    <div class="prose dark:prose-invert max-w-none space-y-4 leading-relaxed" dir="rtl" style="text-align: right; direction: rtl;">
+                        ${lesson.content || ''}
+                    </div>
+            `;
 
-                if (Array.isArray(lesson.exercises) && lesson.exercises.length > 0) {
-                    html += `<div class="pt-6 border-t border-slate-200 dark:border-slate-700 space-y-6">
-                        <h3 class="text-xl font-bold text-emerald-600"><i class="fa-solid fa-pen-to-square ml-2"></i> تمارين تفاعلية للدرس</h3>`;
-
-                    lesson.exercises.forEach((ex, eIdx) => {
-                        html += `
-                            <div class="p-6 bg-slate-50 dark:bg-slate-700/40 rounded-2xl space-y-3" dir="rtl">
-                                <div class="font-bold text-base">${eIdx + 1}. ${ex.question}</div>
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        `;
-                        (ex.options || []).forEach((opt, oIdx) => {
-                            html += `<button onclick="checkAnswer(this, ${oIdx}, ${ex.correct})" class="p-3 text-right bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-600 text-sm hover:border-indigo-500 transition">${opt}</button>`;
-                        });
-                        html += `</div><div class="ex-feedback text-sm font-semibold mt-2"></div></div>`;
+            if (Array.isArray(lesson.exercises) && lesson.exercises.length > 0) {
+                html += `<div class="pt-6 border-t border-slate-200 dark:border-slate-700 space-y-6">
+                    <h3 class="text-xl font-bold text-emerald-600"><i class="fa-solid fa-pen-to-square ml-2"></i> تمارين الدرس</h3>`;
+                lesson.exercises.forEach((ex, eIdx) => {
+                    html += `<div class="p-6 bg-slate-50 dark:bg-slate-700/40 rounded-2xl space-y-3" dir="rtl">
+                        <div class="font-bold text-base">${eIdx + 1}. ${ex.question}</div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">`;
+                    (ex.options || []).forEach((opt, oIdx) => {
+                        html += `<button onclick="checkAnswer(this, ${oIdx}, ${ex.correct})" class="p-3 text-right bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-600 text-sm hover:border-indigo-500 transition">${opt}</button>`;
                     });
-                    html += `</div>`;
+                    html += `</div><div class="ex-feedback text-sm font-semibold mt-2"></div></div>`;
+                });
+                html += `</div>`;
+            }
+
+            html += `
+                    <div class="pt-6 border-t border-slate-100 dark:border-slate-700 flex justify-between">
+                        <button onclick="loadUnitsView('${gradeId}', '${escapeJs(gradeName)}', '${bookId}', '${escapeJs(bookName)}')" class="bg-slate-100 dark:bg-slate-700 px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-slate-200 transition">العودة للوحدة</button>
+                    </div>
+                </div>
+            `;
+
+            area.innerHTML = html;
+            if (window.MathJax?.typesetPromise) await MathJax.typesetPromise([area]);
+        }
+
+        // --- نظام التمارين العشوائية (5 أسئلة في كل محاولة) ---
+        async function openRandomPractice(lessonId, lessonTitle) {
+            currentPracticeLessonId = lessonId;
+            document.getElementById('random-practice-modal').classList.remove('hidden');
+            document.getElementById('random-practice-result').innerHTML = '';
+            document.getElementById('practice-meta-info').textContent = `الدرس: ${lessonTitle}`;
+
+            const snap = await db.collection('questionBank').where('lessonId', '==', lessonId).get();
+            currentPracticePool = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+            if (currentPracticePool.length === 0) {
+                const allSnap = await db.collection('questionBank').limit(30).get();
+                currentPracticePool = allSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            }
+
+            startNewRandomPractice();
+        }
+
+        function closeRandomPracticeModal() {
+            document.getElementById('random-practice-modal').classList.add('hidden');
+        }
+
+        function startNewRandomPractice() {
+            document.getElementById('random-practice-result').innerHTML = '';
+            const body = document.getElementById('random-practice-body');
+
+            if (currentPracticePool.length === 0) {
+                body.innerHTML = `<p class="text-sm text-slate-500 text-center py-6">لا توجد أسئلة متاحة حالياً في بنك الأسئلة لهذا الدرس.</p>`;
+                return;
+            }
+
+            const shuffled = [...currentPracticePool].sort(() => Math.random() - 0.5);
+            currentPracticeSample = shuffled.slice(0, Math.min(5, shuffled.length));
+
+            body.innerHTML = currentPracticeSample.map((q, idx) => {
+                let choicesHtml = '';
+                if (Array.isArray(q.options) && q.options.length > 0) {
+                    choicesHtml = q.options.map((opt, oIdx) => `
+                        <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 cursor-pointer text-xs">
+                            <input type="radio" name="pq_${idx}" value="${escapeAttr(opt)}" class="accent-indigo-600">
+                            <span>${opt}</span>
+                        </label>
+                    `).join('');
+                } else {
+                    choicesHtml = `<input type="text" id="pq_input_${idx}" placeholder="اكتب إجابتك هنا" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs">`;
                 }
 
-                html += `
-                        <div class="pt-6 border-t border-slate-100 dark:border-slate-700 flex justify-between">
-                            <button onclick="loadUnitsView('${gradeId}', '${escapeJs(gradeName)}', '${bookId}', '${escapeJs(bookName)}')" class="bg-slate-100 dark:bg-slate-700 px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-slate-200 transition">العودة للوحدة</button>
-                        </div>
+                return `
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-700/40 space-y-2.5">
+                        <div class="font-bold text-sm">${idx + 1}. ${q.question}</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${choicesHtml}</div>
+                        <div id="pq_fb_${idx}" class="text-xs font-semibold"></div>
                     </div>
                 `;
+            }).join('');
 
-                area.innerHTML = html;
-                if (window.MathJax && window.MathJax.typesetPromise) {
-                    await MathJax.typesetPromise([area]);
+            if (window.MathJax?.typesetPromise) MathJax.typesetPromise([body]);
+        }
+
+        async function gradeRandomPractice() {
+            let correctCount = 0;
+
+            for (let idx = 0; idx < currentPracticeSample.length; idx++) {
+                const q = currentPracticeSample[idx];
+                let chosen = '';
+                const checkedRadio = document.querySelector(`input[name="pq_${idx}"]:checked`);
+                const textInput = document.getElementById(`pq_input_${idx}`);
+                if (checkedRadio) chosen = checkedRadio.value;
+                else if (textInput) chosen = textInput.value;
+
+                const isRight = String(chosen || '').trim() === String(q.correctAnswer || '').trim();
+                const fb = document.getElementById(`pq_fb_${idx}`);
+                if (isRight) {
+                    correctCount++;
+                    fb.innerHTML = `<span class="text-emerald-600">إجابة صحيحة!</span>`;
+                } else {
+                    fb.innerHTML = `<span class="text-rose-600">الإجابة الصحيحة: ${q.correctAnswer}</span>${q.explanation ? `<div class="text-slate-500 mt-0.5">${q.explanation}</div>` : ''}`;
+                    db.collection('questionBank').doc(q.id).update({
+                        wrongCount: firebase.firestore.FieldValue.increment(1)
+                    }).catch(() => {});
                 }
-            } catch (err) {
-                area.innerHTML = `<div class="bg-rose-50 text-rose-700 p-6 rounded-2xl">حدث خطأ أثناء فتح الدرس.</div>`;
+            }
+
+            document.getElementById('random-practice-result').innerHTML =
+                `<div class="p-3 rounded-xl bg-indigo-50 text-indigo-700">نتيجتك: ${correctCount} من ${currentPracticeSample.length}</div>`;
+
+            if (auth.currentUser && currentPracticeLessonId) {
+                const progId = `${auth.currentUser.uid}_${currentPracticeLessonId}`;
+                db.collection('studentProgress').doc(progId).set({
+                    studentId: auth.currentUser.uid,
+                    lessonId: currentPracticeLessonId,
+                    practiceAttempts: firebase.firestore.FieldValue.increment(1),
+                    lastScore: correctCount,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true }).catch(() => {});
             }
         }
 
@@ -813,30 +808,18 @@
             let parent = btn.parentElement;
             Array.from(parent.children).forEach((b, idx) => {
                 b.disabled = true;
-                if (idx === correct) {
-                    b.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-800');
-                } else if (idx === selected) {
-                    b.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-800');
-                }
+                if (idx === correct) b.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-800');
+                else if (idx === selected) b.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-800');
             });
             let msg = parent.parentElement.querySelector('.ex-feedback');
-            if (selected === correct) {
-                msg.innerHTML = `<span class="text-emerald-600"><i class="fa-solid fa-circle-check ml-1"></i> إجابة صحيحة! أحسنت.</span>`;
-            } else {
-                msg.innerHTML = `<span class="text-rose-600"><i class="fa-solid fa-circle-xmark ml-1"></i> إجابة غير صحيحة. الإجابة الصحيحة ملونة بالأخضر.</span>`;
-            }
+            msg.innerHTML = selected === correct
+                ? `<span class="text-emerald-600"><i class="fa-solid fa-circle-check ml-1"></i> إجابة صحيحة! أحسنت.</span>`
+                : `<span class="text-rose-600"><i class="fa-solid fa-circle-xmark ml-1"></i> إجابة غير صحيحة. الإجابة الصحيحة ملونة بالأخضر.</span>`;
         }
 
-        function escapeJs(str) {
-            return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-        }
-
-        function submitContact(e) {
-            e.preventDefault();
-            alert('تم إرسال رسالتك بنجاح! سيقوم الأستاذ طه بالرد عليك قريباً.');
-            e.target.reset();
-        }
-
+        function escapeJs(str) { return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+        function escapeAttr(str) { return String(str || '').replace(/"/g, '&quot;'); }
+        function submitContact(e) { e.preventDefault(); alert('تم إرسال رسالتك بنجاح!'); e.target.reset(); }
         function toggleDarkMode() {
             document.documentElement.classList.toggle('dark');
             let isDark = document.documentElement.classList.contains('dark');
@@ -847,7 +830,6 @@
             document.documentElement.classList.add('dark');
             document.getElementById('theme-icon').className = 'fa-solid fa-sun';
         }
-
         showSection('home');
     </script>
 </body>

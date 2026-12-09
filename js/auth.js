@@ -12,7 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { auth, db } from "./firebase-config.js";
 
-export const ADMIN_EMAIL = "tahaammouri13@gmail.com";
+export const ADMIN_EMAIL = "tahaammouri131@gmail.com";
 
 export function watchAuth(callback) {
   return onAuthStateChanged(auth, async (user) => {

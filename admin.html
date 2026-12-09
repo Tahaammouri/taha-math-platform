@@ -517,6 +517,19 @@
         let qbUnitLessonsCache = [];
         let qbPreviewTimer = null;
 
+        function extractJsonObject(raw) {
+            const cleaned = String(raw || '')
+                .replace(/^```(?:json)?\s*/i, '')
+                .replace(/\s*```$/i, '')
+                .trim();
+            const start = cleaned.indexOf('{');
+            const end = cleaned.lastIndexOf('}');
+            if (start !== -1 && end !== -1 && end >= start) {
+                return JSON.parse(cleaned.slice(start, end + 1));
+            }
+            return JSON.parse(cleaned);
+        }
+
         function loadGeminiApiKey() {
             const saved = localStorage.getItem('taha_gemini_api_key') || '';
             const inp = document.getElementById('gemini-api-key-input');
@@ -607,6 +620,8 @@
                 activeLessonIdForBank = savedLessonId;
                 await populateReviewLessonsDropdown(savedLessonId);
                 await generateQuestionBankForLesson(savedLessonId, extracted.title, extracted.plainText);
+            } else {
+                statusEl.textContent = '';
             }
             e.target.value = '';
         }
@@ -679,7 +694,9 @@
                 }
             }
 
-            const docXml = new DOMParser().parseFromString(await zip.file('word/document.xml').async('text'), 'text/xml');
+            const docEntry = zip.file('word/document.xml');
+            if (!docEntry) throw new Error('لم يتم العثور على word/document.xml داخل الملف.');
+            const docXml = new DOMParser().parseFromString(await docEntry.async('text'), 'text/xml');
             const body = docXml.getElementsByTagNameNS('*', 'body')[0];
             let html = '';
             let plainParts = [];
@@ -844,7 +861,7 @@ ${lessonText.slice(0, 18000)}
                 if (!res.ok) throw new Error(data.error?.message || 'فشل الاتصال بـ Gemini API');
 
                 const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-                const parsed = JSON.parse(rawText);
+                const parsed = extractJsonObject(rawText);
                 const generatedList = Array.isArray(parsed.questions) ? parsed.questions : [];
                 const finalLessonName = parsed.lessonName || lessonName;
                 const skillsList = Array.isArray(parsed.skills) ? parsed.skills : [];
@@ -1363,7 +1380,9 @@ ${lessonText.slice(0, 18000)}
             const picked = [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(count, pool.length));
             await db.collection('quizzes').add({
                 title, scope: 'lesson', gradeId: gId, bookId: bId, unitId: uId, lessonId: lId,
-                questionIds: picked.map(q => q.id), questionsCount: picked.length,
+                questionIds: picked.map(q => q.id),
+                questionItems: picked.map(q => ({ id: q.id, lessonId: q.lessonId || lId, source: q._source || 'sub' })),
+                questionsCount: picked.length,
                 createdAt: firebase.firestore.FieldValue.serverTimestamp()
             });
             alert(`تم توليد "${title}" بعدد (${picked.length}) سؤال!`);
@@ -1398,7 +1417,9 @@ ${lessonText.slice(0, 18000)}
 
             await db.collection('quizzes').add({
                 title, scope: 'unit', gradeId: gId, bookId: bId, unitId: uId, lessonId: '',
-                questionIds: picked.map(q => q.id), questionsCount: picked.length,
+                questionIds: picked.map(q => q.id),
+                questionItems: picked.map(q => ({ id: q.id, lessonId: q.lessonId || '', source: q._source || 'sub' })),
+                questionsCount: picked.length,
                 createdAt: firebase.firestore.FieldValue.serverTimestamp()
             });
             alert(`تم توليد "${title}" بعدد (${picked.length}) سؤال!`);
@@ -1846,4 +1867,3 @@ ${lessonText.slice(0, 18000)}
     </script>
 </body>
 </html>
-```[cite: 5]

@@ -6,13 +6,15 @@
     <title>لوحة التحكم الإدارية - منصة الأستاذ طه للرياضيات</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: { brand: { 500: '#6366f1', 600: '#4f46e5' } }
+        if (window.tailwind) {
+            tailwind.config = {
+                darkMode: 'class',
+                theme: {
+                    extend: {
+                        colors: { brand: { 500: '#6366f1', 600: '#4f46e5' } }
+                    }
                 }
-            }
+            };
         }
     </script>
     <script>
@@ -25,7 +27,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
     <script>
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+        }
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -35,6 +39,9 @@
         body, textarea, input, select, table, td, th, div {
             direction: rtl !important;
             text-align: right !important;
+        }
+        .hidden {
+            display: none !important;
         }
         #live-exercise-preview img, #live-math-preview img, #qb-review-list img, #qb-live-preview img, .qb-item-render img {
             max-width: 100%;
@@ -234,7 +241,7 @@
                             <div id="live-math-preview" class="p-3 bg-white dark:bg-slate-800 rounded-xl min-h-[50px] text-sm" dir="rtl">معاينة محتوى الدرس والمعادلات...</div>
                         </div>
 
-                        <button type="button" onclick="saveNewLesson()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl text-sm font-medium transition shadow-sm"><i class="fa-solid fa-floppy-disk ml-1"></i> حفظ الدرس في المنهج</button>
+                        <button type="button" id="btn-save-new-lesson" onclick="saveNewLesson()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl text-sm font-medium transition shadow-sm"><i class="fa-solid fa-floppy-disk ml-1"></i> حفظ الدرس في المنهج</button>
                     </div>
                 </div>
 
@@ -519,6 +526,7 @@
         let qbUnitLessonsCache = [];
         let qbPreviewTimer = null;
         let allLessonsMetaCache = [];
+        let isUploadingOrSavingLesson = false;
 
         function getErrorMessage(err) {
             if (!err) return 'حدث خطأ غير معروف';
@@ -623,8 +631,12 @@
         async function handleUploadLessonAndAutoGenerate(e) {
             const file = e.target.files?.[0];
             if (!file) return;
+            if (isUploadingOrSavingLesson) return;
+            isUploadingOrSavingLesson = true;
 
             const statusEl = document.getElementById('ai-generation-status');
+            const saveBtn = document.getElementById('btn-save-new-lesson');
+            if (saveBtn) saveBtn.disabled = true;
             statusEl.textContent = 'جاري استخراج محتوى الدرس...';
 
             try {
@@ -638,7 +650,7 @@
                 document.getElementById('new-lesson-content').value = extracted.htmlContent;
                 previewMathContent();
 
-                const savedLessonId = await saveNewLesson(true);
+                const savedLessonId = await saveNewLesson(true, false);
                 if (savedLessonId) {
                     activeLessonIdForBank = savedLessonId;
                     await populateReviewLessonsDropdown(savedLessonId);
@@ -650,13 +662,15 @@
                 statusEl.textContent = '';
                 alert('خطأ أثناء معالجة ملف الدرس: ' + getErrorMessage(err));
             } finally {
+                isUploadingOrSavingLesson = false;
+                if (saveBtn) saveBtn.disabled = false;
                 e.target.value = '';
             }
         }
 
         async function extractFullLessonFromFile(file) {
             const name = file.name.toLowerCase();
-            const title = file.name.replace(/\.[^/.]+$/, '');
+            const title = file.name.replace(/\.[^/.]+$/, '').trim();
             if (name.endsWith('.docx')) return await parseDocxFull(file, title);
             if (name.endsWith('.pdf')) return await parsePdfFull(file, title);
             alert('يرجى اختيار ملف Word (.docx) أو PDF (.pdf).');
@@ -824,14 +838,28 @@
             const lessonId = document.getElementById('review-lesson-select').value || activeLessonIdForBank;
             if (!lessonId) return alert('ارفع ملف درس أو اختر درساً أولاً.');
             const lessonName = document.getElementById('new-lesson-title').value.trim() || 'درس الرياضيات';
-            const lessonText = document.getElementById('new-lesson-content').value.replace(/<[^>]+>/g, ' ').trim();
+            let lessonText = document.getElementById('new-lesson-content').value.replace(/<[^>]+>/g, ' ').trim();
+
+            if (!lessonText) {
+                const matched = allLessonsMetaCache.find(l => l.id === lessonId);
+                if (matched && matched.content) {
+                    lessonText = matched.content.replace(/<[^>]+>/g, ' ').trim();
+                }
+            }
             if (!lessonText) return alert('محتوى الدرس فارغ.');
             await generateQuestionBankForLesson(lessonId, lessonName, lessonText);
         }
 
         async function generateQuestionBankForLesson(lessonId, lessonName, lessonText) {
             const apiKey = saveGeminiApiKey();
-            if (!apiKey) return alert('يرجى إدخال مفتاح Gemini API في القائمة الجانبية أولاً.');
+            if (!apiKey) {
+                document.getElementById('ai-generation-status').textContent = '';
+                return alert('يرجى إدخال مفتاح Gemini API الصحيح (يبدأ عادةً بـ AIza) في القائمة الجانبية أولاً.');
+            }
+            if (!apiKey.startsWith('AIza') || apiKey.length < 25) {
+                document.getElementById('ai-generation-status').textContent = '';
+                return alert('مفتاح Gemini API يبدو غير مكتمل أو غير صحيح. تأكد من نسخه كاملاً من Google AI Studio دون مسافات زائدة.');
+            }
 
             const statusEl = document.getElementById('ai-generation-status');
             statusEl.textContent = 'جاري تحليل الدرس وتوليد بنك الأسئلة عبر Gemini...';
@@ -1545,605 +1573,4 @@ ${lessonText.slice(0, 18000)}
                 const title = document.getElementById('lesson-quiz-title').value.trim() || 'اختبار الدرس';
 
                 let pool = allQuestionBankCache.filter(q => q.lessonId === lId);
-                if (diff !== 'all') pool = pool.filter(q => (q.difficulty || '').toLowerCase() === diff);
-                if (!pool.length) return alert('لا توجد أسئلة مطابقة في هذا الدرس.');
-
-                const picked = [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(count, pool.length));
-                await db.collection('quizzes').add({
-                    title, scope: 'lesson', gradeId: gId, bookId: bId, unitId: uId, lessonId: lId,
-                    questionIds: picked.map(q => q.id),
-                    questionItems: picked.map(q => ({ id: q.id, lessonId: q.lessonId || lId, source: q._source || 'sub' })),
-                    questionsCount: picked.length,
-                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
-                });
-                alert(`تم توليد "${title}" بعدد (${picked.length}) سؤال!`);
-            } catch (err) {
-                alert('تعذر توليد اختبار الدرس: ' + getErrorMessage(err));
-            }
-        }
-
-        async function generateUnitQuiz() {
-            const gId = document.getElementById('qb-grade-select').value;
-            const bId = document.getElementById('qb-book-select').value;
-            const uId = document.getElementById('qb-unit-select').value;
-            if (!uId) return alert('اختر وحدة أولاً.');
-
-            try {
-                const title = document.getElementById('unit-quiz-title').value.trim() || 'اختبار الوحدة';
-                const mode = document.getElementById('unit-quiz-mode').value;
-                let picked = [];
-
-                if (mode === 'random_total') {
-                    const totalCount = parseInt(document.getElementById('unit-quiz-total-count').value, 10) || 10;
-                    const unitPool = allQuestionBankCache.filter(q => q.unitId === uId);
-                    if (!unitPool.length) return alert('لا توجد أسئلة في هذه الوحدة.');
-                    picked = [...unitPool].sort(() => Math.random() - 0.5).slice(0, Math.min(totalCount, unitPool.length));
-                } else {
-                    document.querySelectorAll('.unit-lesson-qty').forEach(inp => {
-                        const lId = inp.getAttribute('data-lesson-id');
-                        const qty = parseInt(inp.value, 10) || 0;
-                        if (qty > 0) {
-                            const lPool = allQuestionBankCache.filter(q => q.lessonId === lId);
-                            picked.push(...[...lPool].sort(() => Math.random() - 0.5).slice(0, Math.min(qty, lPool.length)));
-                        }
-                    });
-                    if (!picked.length) return alert('حدد عدداً أكبر من الصفر لدرس واحد على الأقل.');
-                }
-
-                await db.collection('quizzes').add({
-                    title, scope: 'unit', gradeId: gId, bookId: bId, unitId: uId, lessonId: '',
-                    questionIds: picked.map(q => q.id),
-                    questionItems: picked.map(q => ({ id: q.id, lessonId: q.lessonId || '', source: q._source || 'sub' })),
-                    questionsCount: picked.length,
-                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
-                });
-                alert(`تم توليد "${title}" بعدد (${picked.length}) سؤال!`);
-            } catch (err) {
-                alert('تعذر توليد اختبار الوحدة: ' + getErrorMessage(err));
-            }
-        }
-
-        async function renderStatisticsPage() {
-            try {
-                await syncAllQuestionBank();
-                const quizSnap = await db.collection('quizzes').get();
-                document.getElementById('stat-total-questions').textContent = allQuestionBankCache.length;
-                document.getElementById('stat-total-quizzes').textContent = quizSnap.size;
-
-                const unitCounts = {};
-                const lessonCounts = {};
-                allQuestionBankCache.forEach(q => {
-                    const uKey = q.unitName || 'وحدة غير محددة';
-                    unitCounts[uKey] = (unitCounts[uKey] || 0) + 1;
-                    const lKey = `${uKey} / ${q.lessonName || 'درس غير محدد'}`;
-                    lessonCounts[lKey] = (lessonCounts[lKey] || 0) + 1;
-                });
-
-                document.getElementById('stat-total-units-with-q').textContent = Object.keys(unitCounts).length;
-                document.getElementById('stats-per-unit-list').innerHTML = Object.entries(unitCounts).map(([k, v]) => `
-                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-700/40 flex justify-between text-sm">
-                        <span class="font-bold">${k}</span>
-                        <span class="bg-indigo-100 text-indigo-700 px-3 py-0.5 rounded-full text-xs font-extrabold">${v} سؤال</span>
-                    </div>
-                `).join('') || `<p class="text-xs text-slate-400">لا توجد بيانات.</p>`;
-
-                document.getElementById('stats-per-lesson-list').innerHTML = Object.entries(lessonCounts).map(([k, v]) => `
-                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-700/40 flex justify-between text-sm">
-                        <span class="font-semibold">${k}</span>
-                        <span class="bg-emerald-100 text-emerald-700 px-3 py-0.5 rounded-full text-xs font-extrabold">${v} سؤال</span>
-                    </div>
-                `).join('') || `<p class="text-xs text-slate-400">لا توجد بيانات.</p>`;
-            } catch (err) {
-                alert('تعذر تحميل الإحصائيات: ' + getErrorMessage(err));
-            }
-        }
-
-        // --- إدارة الطلاب والمنهج ---
-        async function loadStudentRequests() {
-            const container = document.getElementById('student-requests-container');
-            if (!container) return;
-            try {
-                const snap = await db.collection('users').get();
-                const students = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.role !== 'admin');
-                if (!students.length) {
-                    container.innerHTML = `<p class="text-sm text-slate-500">لا توجد طلبات طلاب حالياً.</p>`;
-                    return;
-                }
-                const gradeOptions = ['الصف السابع', 'الصف الثامن', 'الصف التاسع'];
-                container.innerHTML = students.map(st => {
-                    const chosenGrade = st.allowedGrade || st.gradeRequested || 'الصف السابع';
-                    const isApproved = st.approved === true;
-                    return `
-                        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                            <div class="space-y-1">
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    <span class="font-bold text-sm">${st.name || 'طالب'}</span>
-                                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${isApproved ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${isApproved ? 'مقبول' : (st.status || 'قيد الانتظار')}</span>
-                                </div>
-                                <div class="text-xs text-slate-500">${st.email || ''}</div>
-                                <div class="text-xs text-indigo-600 dark:text-indigo-400 font-medium">الصف المطلوب: ${st.gradeRequested || 'غير محدد'}</div>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <select id="student-grade-${st.id}" class="p-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-semibold">
-                                    ${gradeOptions.map(g => `<option value="${g}" ${chosenGrade === g ? 'selected' : ''}>${g}</option>`).join('')}
-                                </select>
-                                <button onclick="approveStudentRequest('${st.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition"><i class="fa-solid fa-check ml-1"></i> قبول</button>
-                                <button onclick="deleteStudentRequest('${st.id}')" class="bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition"><i class="fa-solid fa-trash ml-1"></i> حذف</button>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-            } catch (err) {
-                container.innerHTML = `<p class="text-sm text-rose-600">تعذر تحميل الطلبات: ${getErrorMessage(err)}</p>`;
-            }
-        }
-
-        async function approveStudentRequest(uid) {
-            const allowedGrade = document.getElementById(`student-grade-${uid}`)?.value || 'الصف السابع';
-            try {
-                await db.collection('users').doc(uid).update({ approved: true, allowedGrade, status: 'مقبول' });
-                await loadStudentRequests();
-                alert(`تم قبول الطالب وتحديد صفه: ${allowedGrade}`);
-            } catch (err) {
-                alert('تعذر قبول الطالب: ' + getErrorMessage(err));
-            }
-        }
-
-        async function deleteStudentRequest(uid) {
-            if (!confirm('هل أنت متأكد من حذف طلب هذا الطالب؟')) return;
-            try {
-                await db.collection('users').doc(uid).delete();
-                await loadStudentRequests();
-            } catch (err) {
-                alert('تعذر حذف الطلب: ' + getErrorMessage(err));
-            }
-        }
-
-        async function handleGuardLogin(e) {
-            e.preventDefault();
-            const email = document.getElementById('guard-email').value.trim();
-            const pass = document.getElementById('guard-password').value;
-            try {
-                const cred = await auth.signInWithEmailAndPassword(email, pass);
-                if (!cred.user.email || cred.user.email.toLowerCase() !== AUTHORIZED_ADMIN_EMAIL.toLowerCase()) {
-                    await auth.signOut();
-                    alert('هذا الحساب غير مصرح له بالدخول إلى لوحة التحكم.');
-                    window.location.replace('index.html');
-                }
-            } catch (err) {
-                alert('فشل تسجيل الدخول: ' + getErrorMessage(err));
-            }
-        }
-
-        async function signOutAdmin() {
-            await auth.signOut();
-            window.location.replace('index.html');
-        }
-
-        async function seedInitialGradesIfEmpty() {
-            try {
-                const snap = await db.collection('grades').get();
-                if (!snap.empty) return alert('الصفوف موجودة بالفعل.');
-                const initialGrades = [
-                    { id: 'g7', name: 'الصف السابع', order: 1 },
-                    { id: 'g8', name: 'الصف الثامن', order: 2 },
-                    { id: 'g9', name: 'الصف التاسع', order: 3 }
-                ];
-                for (const g of initialGrades) {
-                    const gRef = db.collection('grades').doc(g.id);
-                    await gRef.set({ name: g.name, order: g.order });
-                    await gRef.collection('books').doc(g.id + '_alg').set({ name: 'كتاب الجبر', order: 1 });
-                    await gRef.collection('books').doc(g.id + '_geo').set({ name: 'كتاب الهندسة', order: 2 });
-                }
-                await collectCurriculumHierarchy();
-                await loadGradesDropdown();
-                await initQbSelectors();
-                alert('تمت تهيئة الصفوف وكتب الجبر والهندسة بنجاح!');
-            } catch (err) {
-                alert('تعذر تهيئة الصفوف: ' + getErrorMessage(err));
-            }
-        }
-
-        async function loadGradesDropdown() {
-            const gradeSelect = document.getElementById('admin-grade-select');
-            gradeSelect.innerHTML = '';
-            const snap = await db.collection('grades').orderBy('order', 'asc').get();
-            if (snap.empty) {
-                gradeSelect.innerHTML = `<option value="">لا توجد صفوف</option>`;
-                return;
-            }
-            snap.forEach(doc => {
-                gradeSelect.innerHTML += `<option value="${doc.id}">${doc.data().name}</option>`;
-            });
-            await renderAdminBooks();
-        }
-
-        async function renderAdminBooks() {
-            const gradeId = document.getElementById('admin-grade-select').value;
-            const bookSelect = document.getElementById('admin-book-select');
-            bookSelect.innerHTML = '';
-            if (!gradeId) {
-                await renderAdminUnits();
-                return;
-            }
-            const snap = await db.collection('grades').doc(gradeId).collection('books').orderBy('order', 'asc').get();
-            snap.forEach(doc => {
-                bookSelect.innerHTML += `<option value="${doc.id}">${doc.data().name}</option>`;
-            });
-            await renderAdminUnits();
-        }
-
-        async function renderAdminUnits() {
-            const gradeId = document.getElementById('admin-grade-select').value;
-            const bookId = document.getElementById('admin-book-select').value;
-            const targetSelect = document.getElementById('target-unit-select');
-            const container = document.getElementById('admin-units-container');
-            targetSelect.innerHTML = '';
-            container.innerHTML = '';
-            if (!gradeId || !bookId) return;
-
-            const unitsSnap = await db.collection('grades').doc(gradeId).collection('books').doc(bookId).collection('units').orderBy('order', 'asc').get();
-            for (const unitDoc of unitsSnap.docs) {
-                const unit = unitDoc.data();
-                targetSelect.innerHTML += `<option value="${unitDoc.id}">${unit.name}</option>`;
-                const lessonsSnap = await unitDoc.ref.collection('lessons').orderBy('order', 'asc').get();
-                let lessonsHtml = '';
-                lessonsSnap.forEach(lDoc => {
-                    const l = lDoc.data();
-                    const bankCnt = allQuestionBankCache.filter(q => q.lessonId === lDoc.id).length;
-                    lessonsHtml += `
-                        <div class="p-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 flex justify-between items-center" dir="rtl">
-                            <span class="font-bold text-sm"><i class="fa-solid fa-file-lines ml-2 text-indigo-500"></i>${l.title} <span class="text-xs text-emerald-600 mr-2">(${bankCnt} سؤال في البنك)</span></span>
-                            <div class="flex items-center gap-2">
-                                <button type="button" onclick="populateReviewLessonsDropdown('${lDoc.id}'); toggleReviewQuestionsSection(true);" class="bg-indigo-50 text-indigo-600 px-3 py-1 rounded-lg text-xs font-bold">مراجعة البنك</button>
-                                <button type="button" onclick="deleteLesson('${gradeId}', '${bookId}', '${unitDoc.id}', '${lDoc.id}')" class="text-rose-500 hover:text-rose-700 text-xs"><i class="fa-solid fa-trash"></i></button>
-                            </div>
-                        </div>
-                    `;
-                });
-                container.innerHTML += `
-                    <div class="p-6 bg-slate-50 dark:bg-slate-700/40 rounded-2xl space-y-4">
-                        <div class="flex justify-between items-center" dir="rtl">
-                            <h4 class="font-bold text-indigo-600 dark:text-indigo-400">${unit.name}</h4>
-                            <button type="button" onclick="deleteUnit('${gradeId}', '${bookId}', '${unitDoc.id}')" class="text-rose-500 text-xs hover:underline"><i class="fa-solid fa-trash ml-1"></i> حذف الوحدة</button>
-                        </div>
-                        <div class="space-y-3 pl-4" dir="rtl">${lessonsHtml || '<p class="text-xs text-slate-400">لا دروس مضافة بعد.</p>'}</div>
-                    </div>
-                `;
-            }
-            await populateReviewLessonsDropdown();
-        }
-
-        function openAddGradeModal() { document.getElementById('grade-modal').classList.remove('hidden'); }
-        function closeAddGradeModal() { document.getElementById('grade-modal').classList.add('hidden'); }
-        async function confirmAddGrade() {
-            const name = document.getElementById('grade-name-input').value.trim();
-            if (!name) return alert('أدخل اسم الصف');
-            try {
-                const gRef = await db.collection('grades').add({ name, order: Date.now() });
-                await gRef.collection('books').add({ name: 'كتاب الجبر', order: 1 });
-                await gRef.collection('books').add({ name: 'كتاب الهندسة', order: 2 });
-                closeAddGradeModal();
-                document.getElementById('grade-name-input').value = '';
-                await collectCurriculumHierarchy();
-                await loadGradesDropdown();
-                await initQbSelectors();
-            } catch (err) {
-                alert('تعذر إضافة الصف: ' + getErrorMessage(err));
-            }
-        }
-
-        function openAddBookModal() { document.getElementById('book-modal').classList.remove('hidden'); }
-        function closeAddBookModal() { document.getElementById('book-modal').classList.add('hidden'); }
-        async function confirmAddBook() {
-            const name = document.getElementById('book-name-input').value.trim();
-            const gradeId = document.getElementById('admin-grade-select').value;
-            if (!name || !gradeId) return alert('أدخل اسم الكتاب واختر الصف');
-            try {
-                await db.collection('grades').doc(gradeId).collection('books').add({ name, order: Date.now() });
-                closeAddBookModal();
-                document.getElementById('book-name-input').value = '';
-                await collectCurriculumHierarchy();
-                await renderAdminBooks();
-                await initQbSelectors();
-            } catch (err) {
-                alert('تعذر إضافة الكتاب: ' + getErrorMessage(err));
-            }
-        }
-
-        function openAddUnitModal() { document.getElementById('unit-modal').classList.remove('hidden'); }
-        function closeAddUnitModal() { document.getElementById('unit-modal').classList.add('hidden'); }
-        async function confirmAddUnit() {
-            const name = document.getElementById('unit-name-input').value.trim();
-            const gradeId = document.getElementById('admin-grade-select').value;
-            const bookId = document.getElementById('admin-book-select').value;
-            if (!name || !gradeId || !bookId) return alert('أدخل اسم الوحدة واختر الصف والكتاب');
-            try {
-                await db.collection('grades').doc(gradeId).collection('books').doc(bookId).collection('units').add({ name, order: Date.now() });
-                closeAddUnitModal();
-                document.getElementById('unit-name-input').value = '';
-                await collectCurriculumHierarchy();
-                await renderAdminUnits();
-                await initQbSelectors();
-            } catch (err) {
-                alert('تعذر إضافة الوحدة: ' + getErrorMessage(err));
-            }
-        }
-
-        async function deleteUnit(gradeId, bookId, unitId) {
-            if (!confirm('حذف هذه الوحدة؟')) return;
-            try {
-                await db.collection('grades').doc(gradeId).collection('books').doc(bookId).collection('units').doc(unitId).delete();
-                await collectCurriculumHierarchy();
-                await renderAdminUnits();
-                await initQbSelectors();
-            } catch (err) {
-                alert('تعذر حذف الوحدة: ' + getErrorMessage(err));
-            }
-        }
-
-        async function deleteLesson(gradeId, bookId, unitId, lessonId) {
-            if (!confirm('حذف هذا الدرس؟')) return;
-            try {
-                await db.collection('grades').doc(gradeId).collection('books').doc(bookId).collection('units').doc(unitId).collection('lessons').doc(lessonId).delete();
-                await collectCurriculumHierarchy();
-                await renderAdminUnits();
-                await initQbSelectors();
-            } catch (err) {
-                alert('تعذر حذف الدرس: ' + getErrorMessage(err));
-            }
-        }
-
-        async function saveNewLesson(silent = false) {
-            const gradeId = document.getElementById('admin-grade-select').value;
-            const bookId = document.getElementById('admin-book-select').value;
-            const unitId = document.getElementById('target-unit-select').value;
-            const title = document.getElementById('new-lesson-title').value.trim();
-            const content = document.getElementById('new-lesson-content').value.trim();
-
-            if (!gradeId || !bookId || !unitId || !title || !content) {
-                if (!silent) alert('الرجاء التأكد من اختيار الصف والكتاب والوحدة وتعبئة العنوان والمحتوى.');
-                return null;
-            }
-
-            try {
-                const wrappedContent = `<div dir="rtl" style="text-align: right; direction: rtl;">${content}</div>`;
-                const docRef = await db.collection('grades').doc(gradeId)
-                    .collection('books').doc(bookId)
-                    .collection('units').doc(unitId)
-                    .collection('lessons').add({
-                        title,
-                        content: wrappedContent,
-                        exercises: [],
-                        order: Date.now()
-                    });
-
-                await collectCurriculumHierarchy();
-                await renderAdminUnits();
-                await initQbSelectors();
-                if (!silent) alert('تم حفظ الدرس ونشره بنجاح!');
-                return docRef.id;
-            } catch (err) {
-                if (!silent) alert('تعذر حفظ الدرس: ' + getErrorMessage(err));
-                throw err;
-            }
-        }
-
-        function previewMathContent() {
-            const val = document.getElementById('new-lesson-content').value;
-            const preview = document.getElementById('live-math-preview');
-            preview.innerHTML = `<div dir="rtl" style="text-align: right; direction: rtl;">${val}</div>`;
-            if (window.MathJax?.typesetPromise) MathJax.typesetPromise([preview]);
-        }
-
-        function compressImageToDataUrl(fileOrBlob, maxWidth = 850, quality = 0.8) {
-            return new Promise((resolve) => {
-                const reader = new FileReader();
-                reader.onload = function(event) {
-                    const img = new Image();
-                    img.onload = function() {
-                        let w = img.width;
-                        let h = img.height;
-                        if (w > maxWidth) {
-                            h = Math.round((h * maxWidth) / w);
-                            w = maxWidth;
-                        }
-                        const canvas = document.createElement('canvas');
-                        canvas.width = w;
-                        canvas.height = h;
-                        const ctx = canvas.getContext('2d');
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fillRect(0, 0, w, h);
-                        ctx.drawImage(img, 0, 0, w, h);
-                        resolve(canvas.toDataURL('image/jpeg', quality));
-                    };
-                    img.onerror = () => resolve(event.target.result);
-                    img.src = event.target.result;
-                };
-                reader.readAsDataURL(fileOrBlob);
-            });
-        }
-
-        async function handleRichPaste(e, targetId, previewCallback) {
-            const clipboard = e.clipboardData || (e.originalEvent && e.originalEvent.clipboardData);
-            if (!clipboard) return;
-            const textarea = document.getElementById(targetId);
-
-            const htmlData = clipboard.getData('text/html');
-            if (htmlData && /<img\b/i.test(htmlData)) {
-                e.preventDefault();
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(htmlData, 'text/html');
-                const pastedImages = [];
-                for (const item of (clipboard.items || [])) {
-                    if (item.type && item.type.indexOf('image') === 0) {
-                        const blob = item.getAsFile();
-                        if (blob) pastedImages.push(await compressImageToDataUrl(blob));
-                    }
-                }
-                let imgFallbackIdx = 0;
-                for (const imgEl of Array.from(doc.querySelectorAll('img'))) {
-                    const src = imgEl.getAttribute('src') || '';
-                    if (!src.startsWith('data:image') && pastedImages[imgFallbackIdx]) {
-                        imgEl.setAttribute('src', pastedImages[imgFallbackIdx++]);
-                    }
-                    imgEl.setAttribute('style', 'max-width:100%; height:auto; display:block; margin:8px 0; border-radius:8px;');
-                }
-                function serializeOrderedNodes(node) {
-                    let out = '';
-                    for (const child of node.childNodes) {
-                        if (child.nodeType === 3) out += child.nodeValue;
-                        else if (child.nodeType === 1) {
-                            const tag = child.tagName.toLowerCase();
-                            if (tag === 'img') {
-                                const cleanSrc = child.getAttribute('src') || '';
-                                if (cleanSrc && !cleanSrc.startsWith('file:')) {
-                                    out += `\n<img src="${cleanSrc}" alt="صورة السؤال" style="max-width:100%; height:auto; display:block; margin:8px 0; border-radius:8px;" />\n`;
-                                }
-                            } else if (tag === 'br') out += '\n';
-                            else if (tag === 'p' || tag === 'div' || tag === 'tr') out += serializeOrderedNodes(child) + '\n';
-                            else out += serializeOrderedNodes(child);
-                        }
-                    }
-                    return out;
-                }
-                const orderedContent = serializeOrderedNodes(doc.body).replace(/\n{3,}/g, '\n\n').trim();
-                const s = textarea.selectionStart || 0;
-                const end = textarea.selectionEnd || 0;
-                textarea.value = textarea.value.substring(0, s) + orderedContent + textarea.value.substring(end);
-                if (typeof previewCallback === 'function') previewCallback();
-                return;
-            }
-
-            for (const item of (clipboard.items || [])) {
-                if (item.type && item.type.indexOf('image') === 0) {
-                    e.preventDefault();
-                    const blob = item.getAsFile();
-                    if (!blob) continue;
-                    const base64Img = await compressImageToDataUrl(blob);
-                    const imgTag = `\n<img src="${base64Img}" alt="صورة" style="max-width:100%; height:auto; display:block; margin:8px 0; border-radius:8px;" />\n`;
-                    const s = textarea.selectionStart || 0;
-                    const end = textarea.selectionEnd || 0;
-                    textarea.value = textarea.value.substring(0, s) + imgTag + textarea.value.substring(end);
-                    if (typeof previewCallback === 'function') previewCallback();
-                    return;
-                }
-            }
-        }
-
-        async function handleDirectPaste(e, targetId = 'new-lesson-content') {
-            await handleRichPaste(e, targetId, previewMathContent);
-        }
-
-        async function exportJSON() {
-            try {
-                const { hierarchy } = await collectCurriculumHierarchy();
-                const backup = {
-                    grades: hierarchy.map(g => ({
-                        id: g.id,
-                        name: g.name,
-                        order: g.order,
-                        books: g.books.map(b => ({
-                            id: b.id,
-                            name: b.name,
-                            order: b.order,
-                            units: b.units.map(u => ({
-                                id: u.id,
-                                name: u.name,
-                                order: u.order,
-                                lessons: u.lessons.map(l => ({
-                                    id: l.id,
-                                    title: l.title,
-                                    content: l.content,
-                                    exercises: l.exercises,
-                                    order: l.order
-                                }))
-                            }))
-                        }))
-                    })),
-                    questionBanks: {},
-                    quizzes: []
-                };
-
-                for (const l of allLessonsMetaCache) {
-                    const qSnap = await db.collection('questionBanks').doc(l.id).collection('questions').get();
-                    if (!qSnap.empty) {
-                        backup.questionBanks[l.id] = qSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-                    }
-                }
-
-                const qzSnap = await db.collection('quizzes').get();
-                backup.quizzes = qzSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-
-                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backup, null, 2));
-                const dlAnchor = document.createElement('a');
-                dlAnchor.setAttribute("href", dataStr);
-                dlAnchor.setAttribute("download", "taha_math_firestore_backup.json");
-                document.body.appendChild(dlAnchor);
-                dlAnchor.click();
-                dlAnchor.remove();
-            } catch (err) {
-                alert('تعذر تصدير النسخة الاحتياطية: ' + getErrorMessage(err));
-            }
-        }
-
-        async function importJSON(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-            try {
-                const parsed = JSON.parse(await file.text());
-                if (!parsed || !Array.isArray(parsed.grades)) return alert('ملف غير صالح.');
-                for (const g of parsed.grades) {
-                    const gRef = db.collection('grades').doc(g.id || db.collection('grades').doc().id);
-                    await gRef.set({ name: g.name, order: g.order || Date.now() });
-                    for (const b of (g.books || [])) {
-                        const bRef = gRef.collection('books').doc(b.id || gRef.collection('books').doc().id);
-                        await bRef.set({ name: b.name, order: b.order || Date.now() });
-                        for (const u of (b.units || [])) {
-                            const uRef = bRef.collection('units').doc(u.id || bRef.collection('units').doc().id);
-                            await uRef.set({ name: u.name, order: u.order || Date.now() });
-                            for (const l of (u.lessons || [])) {
-                                await uRef.collection('lessons').doc(l.id || uRef.collection('lessons').doc().id).set({
-                                    title: l.title, content: l.content || '', exercises: l.exercises || [], order: l.order || Date.now()
-                                });
-                            }
-                        }
-                    }
-                }
-
-                if (parsed.questionBanks && typeof parsed.questionBanks === 'object') {
-                    for (const [lId, qList] of Object.entries(parsed.questionBanks)) {
-                        if (!Array.isArray(qList)) continue;
-                        for (const qItem of qList) {
-                            const qId = qItem.id || qItem.questionId || db.collection('questionBanks').doc(lId).collection('questions').doc().id;
-                            await db.collection('questionBanks').doc(lId).collection('questions').doc(qId).set({
-                                ...qItem,
-                                id: qId,
-                                questionId: qId,
-                                lessonId: qItem.lessonId || lId
-                            });
-                        }
-                    }
-                }
-
-                if (Array.isArray(parsed.quizzes)) {
-                    for (const qz of parsed.quizzes) {
-                        const qzId = qz.id || db.collection('quizzes').doc().id;
-                        await db.collection('quizzes').doc(qzId).set({ ...qz, id: qzId });
-                    }
-                }
-
-                await collectCurriculumHierarchy();
-                await loadGradesDropdown();
-                await syncAllQuestionBank();
-                await initQbSelectors();
-                alert('تم استيراد البيانات بنجاح!');
-            } catch (err) {
-                alert('تعذر استيراد البيانات: ' + getErrorMessage(err));
-            } finally {
-                e.target.value = '';
-            }
-        }
-    </script>
-</body>
-</html>
+                if (diff !== 'all') pool = pool.filter(q =>

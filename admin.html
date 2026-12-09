@@ -47,7 +47,6 @@
 </head>
 <body class="bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col" dir="rtl">
 
-    <!-- شاشة التحقق / دخول المدير -->
     <div id="admin-guard-screen" class="fixed inset-0 bg-slate-900/95 z-50 flex items-center justify-center p-4" dir="rtl">
         <div class="bg-white dark:bg-slate-800 w-full max-w-md rounded-3xl p-8 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-6">
             <div class="text-center space-y-2">
@@ -72,9 +71,7 @@
         </div>
     </div>
 
-    <!-- واجهة لوحة التحكم -->
     <div id="admin-panel-wrapper" class="hidden flex-grow flex flex-col">
-        <!-- Header -->
         <header class="bg-white dark:bg-slate-800 shadow-sm border-b border-slate-200 dark:border-slate-700 min-h-20 py-3 flex items-center px-8 justify-between flex-wrap gap-3" dir="rtl">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white text-xl font-bold">ط</div>
@@ -95,7 +92,6 @@
             </div>
         </header>
 
-        <!-- شريط التنقل بين أقسام الإدارة -->
         <div class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-8 py-3">
             <div class="max-w-7xl mx-auto flex flex-wrap gap-2">
                 <button onclick="switchAdminView('content')" id="tab-btn-content" class="admin-tab-btn bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition">
@@ -110,10 +106,8 @@
             </div>
         </div>
 
-        <!-- VIEW 1: إدارة المنهج والتوليد التلقائي والطلاب -->
         <main id="admin-view-content" class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full grid grid-cols-1 lg:grid-cols-4 gap-8" dir="rtl">
 
-            <!-- Sidebar Controls -->
             <div class="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-6 h-fit">
                 <h3 class="font-bold text-lg border-b pb-3 border-slate-100 dark:border-slate-700">شجرة المحتوى الإدارية</h3>
                 <div class="space-y-4">
@@ -132,7 +126,6 @@
                     <button onclick="openAddUnitModal()" class="w-full bg-indigo-50 text-indigo-600 font-medium py-2 rounded-xl text-xs hover:bg-indigo-100 transition"><i class="fa-solid fa-plus ml-1"></i> إضافة وحدة جديدة</button>
                 </div>
 
-                <!-- إعداد مفتاح Gemini API -->
                 <div class="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-2">
                     <label class="block text-xs font-bold text-indigo-600"><i class="fa-solid fa-key ml-1"></i> مفتاح Gemini API</label>
                     <input type="password" id="gemini-api-key-input" placeholder="AIzaSy..." onchange="saveGeminiApiKey()" class="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-xs outline-none">
@@ -140,10 +133,8 @@
                 </div>
             </div>
 
-            <!-- Content Management Panel -->
             <div class="lg:col-span-3 space-y-6">
 
-                <!-- قسم رفع الدرس والتوليد التلقائي لبنك الأسئلة عبر Gemini -->
                 <div class="bg-white dark:bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-6">
                     <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-4 border-slate-100 dark:border-slate-700">
                         <div>
@@ -164,7 +155,6 @@
                         </div>
                     </div>
 
-                    <!-- الأزرار الستة المطلوبة -->
                     <div class="flex flex-wrap gap-2.5">
                         <label class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer transition">
                             <i class="fa-solid fa-file-arrow-up ml-1"></i> Upload Lesson
@@ -192,7 +182,6 @@
                         </button>
                     </div>
 
-                    <!-- ملخص التحليل والأسئلة المولّدة -->
                     <div id="ai-analysis-summary" class="hidden p-4 rounded-2xl bg-indigo-50/60 dark:bg-slate-700/40 border border-indigo-100 dark:border-slate-700 space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <h3 class="font-bold text-sm text-indigo-700 dark:text-indigo-300">ملخص توليد بنك الأسئلة</h3>
@@ -204,7 +193,6 @@
                         <div id="ai-extracted-skills-box" class="text-xs text-slate-600 dark:text-slate-300"></div>
                     </div>
 
-                    <!-- قسم مراجعة وتعديل وحذف ونشر الأسئلة -->
                     <div id="qb-review-panel" class="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-700">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <h3 class="font-bold text-base text-emerald-600"><i class="fa-solid fa-list-check ml-1"></i> مراجعة وإدارة بنك الأسئلة للدرس المحدد</h3>
@@ -215,7 +203,6 @@
                         </div>
                     </div>
 
-                    <!-- محرر الدرس ومعاينة المحتوى المستخرج -->
                     <div class="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-700">
                         <div>
                             <label class="block text-sm font-medium mb-1">اسم / عنوان الدرس</label>
@@ -238,7 +225,6 @@
                     </div>
                 </div>
 
-                <!-- قسم طلبات دخول الطلاب -->
                 <div class="bg-white dark:bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
                     <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-4 border-slate-100 dark:border-slate-700">
                         <div>
@@ -254,7 +240,6 @@
                     </div>
                 </div>
 
-                <!-- إدارة الوحدات والدروس -->
                 <div class="bg-white dark:bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-6">
                     <h2 class="text-xl font-bold text-indigo-600">إدارة الوحدات والدروس</h2>
                     <div id="admin-units-container" class="space-y-6"></div>
@@ -262,7 +247,6 @@
             </div>
         </main>
 
-        <!-- VIEW 2: صفحة إدارة بنك الأسئلة ومولد الاختبارات -->
         <section id="admin-view-qbank" class="hidden flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8" dir="rtl">
 
             <div class="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
@@ -293,7 +277,6 @@
                 </div>
             </div>
 
-            <!-- نموذج إضافة سؤال يدوي مع دعم الصور -->
             <div class="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
                 <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3 border-slate-100 dark:border-slate-700">
                     <h3 class="text-lg font-bold text-indigo-600"><i class="fa-solid fa-circle-plus ml-1"></i> إضافة سؤال يدوي (يدعم نسخ ولصق الصور من Word)</h3>
@@ -347,7 +330,6 @@
                 </button>
             </div>
 
-            <!-- مولد اختبار الدرس + مولد اختبار الوحدة -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div class="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
                     <h3 class="text-lg font-bold text-emerald-600"><i class="fa-solid fa-file-pen ml-1"></i> توليد اختبار الدرس</h3>
@@ -383,7 +365,6 @@
                 </div>
             </div>
 
-            <!-- قائمة أسئلة بنك الدرس / الوحدة مع البحث والتصفية والحذف -->
             <div class="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
                 <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-3 border-slate-100 dark:border-slate-700">
                     <h3 class="text-lg font-bold text-indigo-600"><i class="fa-solid fa-list-check ml-1"></i> استعراض وتصفية الأسئلة</h3>
@@ -400,7 +381,6 @@
             </div>
         </section>
 
-        <!-- VIEW 3: صفحة الإحصائيات الشاملة للأسئلة -->
         <section id="admin-view-stats" class="hidden flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-6" dir="rtl">
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div class="bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-200 dark:border-slate-700 space-y-1">
@@ -430,7 +410,6 @@
         </section>
     </div>
 
-    <!-- نافذة تعديل سؤال من بنك الأسئلة -->
     <div id="edit-qb-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 overflow-y-auto" dir="rtl">
         <div class="bg-white dark:bg-slate-800 w-full max-w-2xl rounded-3xl p-6 shadow-2xl space-y-4 my-8">
             <h3 class="text-lg font-bold text-indigo-600">تعديل السؤال</h3>
@@ -461,7 +440,6 @@
         </div>
     </div>
 
-    <!-- Modals: Grade / Book / Unit -->
     <div id="grade-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4" dir="rtl">
         <div class="bg-white dark:bg-slate-800 w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4">
             <h3 class="text-lg font-bold">إضافة صف دراسي جديد</h3>
@@ -597,7 +575,6 @@
             }
         }
 
-        // --- رفع الدرس واستخراج المحتوى والتوليد التلقائي عبر Gemini ---
         async function handleUploadLessonAndAutoGenerate(e) {
             const file = e.target.files?.[0];
             if (!file) return;
@@ -997,38 +974,42 @@ ${lessonText.slice(0, 18000)}
             const listEl = document.getElementById('qb-review-list');
             listEl.innerHTML = `<p class="text-xs text-slate-500">جاري تحميل أسئلة الدرس...</p>`;
 
-            const snap = await db.collection('questionBanks').doc(lessonId).collection('questions').get();
-            currentReviewQuestions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            try {
+                const snap = await db.collection('questionBanks').doc(lessonId).collection('questions').get();
+                currentReviewQuestions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-            if (currentReviewQuestions.length === 0) {
-                listEl.innerHTML = `<p class="text-xs text-slate-500">لا توجد أسئلة محفوظة لهذا الدرس بعد.</p>`;
-                return;
-            }
+                if (currentReviewQuestions.length === 0) {
+                    listEl.innerHTML = `<p class="text-xs text-slate-500">لا توجد أسئلة محفوظة لهذا الدرس بعد.</p>`;
+                    return;
+                }
 
-            listEl.innerHTML = currentReviewQuestions.map((q, idx) => `
-                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600 space-y-2">
-                    <div class="flex flex-wrap justify-between items-center gap-2">
-                        <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
-                            <span class="bg-indigo-100 text-indigo-700 px-2.5 py-0.5 rounded-full">${q.skill || 'مهارة'}</span>
-                            <span class="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">${q.difficulty || 'Medium'}</span>
-                            <span class="bg-blue-100 text-blue-700 px-2.5 py-0.5 rounded-full">${q.questionType || 'Problem Solving'}</span>
-                            <span class="${q.published ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-700'} px-2.5 py-0.5 rounded-full">
-                                ${q.published ? 'منشور للطلاب' : 'مسودة (غير منشور)'}
-                            </span>
+                listEl.innerHTML = currentReviewQuestions.map((q, idx) => `
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600 space-y-2">
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                                <span class="bg-indigo-100 text-indigo-700 px-2.5 py-0.5 rounded-full">${q.skill || 'مهارة'}</span>
+                                <span class="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">${q.difficulty || 'Medium'}</span>
+                                <span class="bg-blue-100 text-blue-700 px-2.5 py-0.5 rounded-full">${q.questionType || 'Problem Solving'}</span>
+                                <span class="${q.published ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-700'} px-2.5 py-0.5 rounded-full">
+                                    ${q.published ? 'منشور للطلاب' : 'مسودة (غير منشور)'}
+                                </span>
+                            </div>
+                            <div class="flex gap-2">
+                                <button type="button" onclick="openEditQbModal('${q.id}')" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1 rounded-lg text-xs font-bold">تعديل</button>
+                                <button type="button" onclick="deleteQbQuestion('${q.id}')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 rounded-lg text-xs font-bold">حذف</button>
+                            </div>
                         </div>
-                        <div class="flex gap-2">
-                            <button type="button" onclick="openEditQbModal('${q.id}')" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1 rounded-lg text-xs font-bold">تعديل</button>
-                            <button type="button" onclick="deleteQbQuestion('${q.id}')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 rounded-lg text-xs font-bold">حذف</button>
-                        </div>
+                        <div class="font-bold text-sm">${idx + 1}. ${q.questionText}</div>
+                        ${Array.isArray(q.choices) && q.choices.length ? `<div class="text-xs text-slate-600 dark:text-slate-300">الخيارات: ${q.choices.join(' | ')}</div>` : ''}
+                        <div class="text-xs text-emerald-600 font-bold">الإجابة الصحيحة: ${q.correctAnswer}</div>
+                        ${q.explanation ? `<div class="text-xs text-slate-500">الشرح: ${q.explanation}</div>` : ''}
                     </div>
-                    <div class="font-bold text-sm">${idx + 1}. ${q.questionText}</div>
-                    ${Array.isArray(q.choices) && q.choices.length ? `<div class="text-xs text-slate-600 dark:text-slate-300">الخيارات: ${q.choices.join(' | ')}</div>` : ''}
-                    <div class="text-xs text-emerald-600 font-bold">الإجابة الصحيحة: ${q.correctAnswer}</div>
-                    ${q.explanation ? `<div class="text-xs text-slate-500">الشرح: ${q.explanation}</div>` : ''}
-                </div>
-            `).join('');
+                `).join('');
 
-            if (window.MathJax?.typesetPromise) await MathJax.typesetPromise([listEl]);
+                if (window.MathJax?.typesetPromise) await MathJax.typesetPromise([listEl]);
+            } catch (err) {
+                listEl.innerHTML = `<p class="text-xs text-rose-600">تعذر تحميل الأسئلة: ${err.message}</p>`;
+            }
         }
 
         function focusFirstQuestionToEdit() {
@@ -1105,44 +1086,50 @@ ${lessonText.slice(0, 18000)}
             alert('تم نشر بنك الأسئلة للطلاب بنجاح!');
         }
 
-        // --- تبويب بنك الأسئلة اليدوي ومولد الاختبارات ---
         async function syncAllQuestionBank() {
-            const flatSnap = await db.collection('questionBank').get();
-            const merged = flatSnap.docs.map(d => ({ id: d.id, _source: 'flat', ...d.data() }));
+            try {
+                const merged = [];
+                try {
+                    const flatSnap = await db.collection('questionBank').get();
+                    flatSnap.docs.forEach(d => merged.push({ id: d.id, _source: 'flat', ...d.data() }));
+                } catch (_) {}
 
-            const gradesSnap = await db.collection('grades').get();
-            for (const gDoc of gradesSnap.docs) {
-                const booksSnap = await gDoc.ref.collection('books').get();
-                for (const bDoc of booksSnap.docs) {
-                    const unitsSnap = await bDoc.ref.collection('units').get();
-                    for (const uDoc of unitsSnap.docs) {
-                        const lessonsSnap = await uDoc.ref.collection('lessons').get();
-                        for (const lDoc of lessonsSnap.docs) {
-                            const subSnap = await db.collection('questionBanks').doc(lDoc.id).collection('questions').get();
-                            subSnap.forEach(qDoc => {
-                                const qd = qDoc.data();
-                                merged.push({
-                                    id: qDoc.id,
-                                    _source: 'sub',
-                                    gradeId: gDoc.id,
-                                    bookId: bDoc.id,
-                                    unitId: uDoc.id,
-                                    lessonId: lDoc.id,
-                                    gradeName: gDoc.data().name,
-                                    unitName: qd.unitName || uDoc.data().name,
-                                    lessonName: qd.lessonName || lDoc.data().title,
-                                    question: qd.questionText || '',
-                                    options: qd.choices || [],
-                                    ...qd
-                                });
-                            });
+                const gradesSnap = await db.collection('grades').get();
+                for (const gDoc of gradesSnap.docs) {
+                    const booksSnap = await gDoc.ref.collection('books').get();
+                    for (const bDoc of booksSnap.docs) {
+                        const unitsSnap = await bDoc.ref.collection('units').get();
+                        for (const uDoc of unitsSnap.docs) {
+                            const lessonsSnap = await uDoc.ref.collection('lessons').get();
+                            for (const lDoc of lessonsSnap.docs) {
+                                try {
+                                    const subSnap = await db.collection('questionBanks').doc(lDoc.id).collection('questions').get();
+                                    subSnap.forEach(qDoc => {
+                                        const qd = qDoc.data();
+                                        merged.push({
+                                            id: qDoc.id,
+                                            _source: 'sub',
+                                            gradeId: gDoc.id,
+                                            bookId: bDoc.id,
+                                            unitId: uDoc.id,
+                                            lessonId: lDoc.id,
+                                            gradeName: gDoc.data().name,
+                                            unitName: qd.unitName || uDoc.data().name,
+                                            lessonName: qd.lessonName || lDoc.data().title,
+                                            question: qd.questionText || '',
+                                            options: qd.choices || [],
+                                            ...qd
+                                        });
+                                    });
+                                } catch (_) {}
+                            }
                         }
                     }
                 }
-            }
 
-            allQuestionBankCache = merged.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-            updateQbCounters();
+                allQuestionBankCache = merged.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                updateQbCounters();
+            } catch (_) {}
         }
 
         async function initQbSelectors() {
@@ -1456,7 +1443,6 @@ ${lessonText.slice(0, 18000)}
             `).join('') || `<p class="text-xs text-slate-400">لا توجد بيانات.</p>`;
         }
 
-        // --- إدارة الطلاب والمنهج ---
         async function loadStudentRequests() {
             const container = document.getElementById('student-requests-container');
             if (!container) return;

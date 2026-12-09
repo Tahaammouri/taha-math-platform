@@ -724,12 +724,21 @@
             document.getElementById('quiz-runner-modal').classList.remove('hidden');
 
             const loaded = [];
-            for (const id of (qz.questionIds || [])) {
-                let d = await db.collection('questionBank').doc(id).get();
-                if (!d.exists && qz.lessonId) {
-                    d = await db.collection('questionBanks').doc(qz.lessonId).collection('questions').doc(id).get();
+            const items = Array.isArray(qz.questionItems) && qz.questionItems.length > 0
+                ? qz.questionItems
+                : (qz.questionIds || []).map(id => ({ id, lessonId: qz.lessonId || '', source: 'sub' }));
+
+            for (const item of items) {
+                const id = typeof item === 'string' ? item : item.id;
+                const lId = typeof item === 'string' ? (qz.lessonId || '') : (item.lessonId || qz.lessonId || '');
+                let d = null;
+                if (lId) {
+                    d = await db.collection('questionBanks').doc(lId).collection('questions').doc(id).get();
                 }
-                if (d.exists) loaded.push({ id: d.id, ...d.data() });
+                if (!d || !d.exists) {
+                    d = await db.collection('questionBank').doc(id).get();
+                }
+                if (d && d.exists) loaded.push({ id: d.id, ...d.data() });
             }
             activeQuizQuestions = loaded;
 

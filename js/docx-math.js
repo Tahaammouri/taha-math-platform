@@ -7,6 +7,14 @@ function decodeXmlEntities(str = "") {
     .replace(/&#39;/g, "'");
 }
 
+function escapeHtml(str = "") {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function normalizeArabicText(str = "") {
   return str
     .replace(/[إأآا]/g, "ا")
@@ -70,7 +78,72 @@ function convertOmmlNodeToLatex(ommlXml) {
     .trim();
 }
 
-async function extractParagraphEquationsFromDocx(file) {
+function buildOrderedParagraphHtml(pXml) {
+  // استخراج العناصر بالترتيب الحقيقي داخل الفقرة: إما نص عادي (<w:r>) أو معادلة (<m:oMathPara> / <m:oMath>)
+  const tokenRegex = /<m:oMathPara>[\s\S]*?<\/m:oMathPara>|<m:oMath>[\s\S]*?<\/m:oMath>|<w:r\b[^>]*>[\s\S]*?<\/w:r>/g;
+  const tokens = [...pXml.matchAll(tokenRegex)];
+  if (!tokens.length) return null;
+
+  let hasMath = false;
+  let plainBuffer = "";
+  const parts = [];
+
+  function flushPlainBuffer() {
+    if (plainBuffer.length > 0) {
+      parts.push(escapeHtml(plainBuffer));
+      plainBuffer = "";
+    }
+  }
+
+  for (const match of tokens) {
+    const raw = match[0];
+
+    if (raw.startsWith("<m:oMathPara>") || raw.startsWith("<m:oMath>")) {
+      flushPlainBuffer();
+      const inner = raw
+        .replace(/^<m:oMathPara>|<\/m:oMathPara>$/g, "")
+        .replace(/^<m:oMath>|<\/m:oMath>$/g, "");
+      const latex = convertOmmlNodeToLatex(inner) || extractMathTextNodes(inner);
+      if (latex) {
+        hasMath = true;
+        const isDisplay = raw.startsWith("<m:oMathPara>");
+        parts.push(
+          isDisplay
+            ? `<div class="math-eq-inline-block" dir="ltr">$$${latex}$$</div>`
+            : `<span class="math-eq-inline" dir="ltr">$${latex}$</span>`
+        );
+      }
+    } else if (raw.startsWith("<w:r")) {
+      const texts = [...raw.matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)]
+        .map((t) => decodeXmlEntities(t[1]))
+        .join("");
+      const hasTab = /<w:tab\b/.test(raw);
+      const hasBreak = /<w:br\b/.test(raw);
+      const combined = texts + (hasTab ? " " : "") + (hasBreak ? "\n" : "");
+      if (combined) {
+        plainBuffer += combined;
+      }
+    }
+  }
+
+  flushPlainBuffer();
+
+  if (!hasMath) return null;
+
+  const plainText = parts
+    .join("")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return {
+    html: parts.join(""),
+    plainText,
+    normText: normalizeArabicText(plainText)
+  };
+}
+
+async function extractOrderedMathParagraphs(file) {
   if (typeof window.JSZip === "undefined") return [];
   const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
   const docXmlFile = zip.file("word/document.xml");
@@ -78,51 +151,16 @@ async function extractParagraphEquationsFromDocx(file) {
 
   const xmlText = await docXmlFile.async("string");
   const paragraphs = [...xmlText.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)];
-  const result = [];
+  const ordered = [];
 
   for (const pMatch of paragraphs) {
-    const pXml = pMatch[1];
-    const pText = [...pXml.matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)]
-      .map((t) => decodeXmlEntities(t[1]))
-      .join("")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    const eqs = [];
-    const paraEqs = [...pXml.matchAll(/<m:oMathPara>([\s\S]*?)<\/m:oMathPara>/g)];
-    for (const pe of paraEqs) {
-      const latex = convertOmmlNodeToLatex(pe[1]);
-      if (latex) eqs.push({ display: true, latex });
-    }
-
-    const inlineEqs = [...pXml.matchAll(/<m:oMath>([\s\S]*?)<\/m:oMath>/g)];
-    for (const ie of inlineEqs) {
-      const insidePara = paraEqs.some((pe) => pe[0].includes(ie[0]));
-      if (insidePara) continue;
-      const latex = convertOmmlNodeToLatex(ie[1]) || extractMathTextNodes(ie[1]);
-      if (latex) eqs.push({ display: false, latex });
-    }
-
-    if (eqs.length > 0) {
-      result.push({
-        text: pText,
-        normText: normalizeArabicText(pText),
-        equations: eqs
-      });
+    const built = buildOrderedParagraphHtml(pMatch[1]);
+    if (built && built.html.trim()) {
+      ordered.push(built);
     }
   }
 
-  return result;
-}
-
-function buildEquationsHtml(equations) {
-  return equations
-    .map((eq) =>
-      eq.display
-        ? `<div class="math-eq-inline-block" dir="ltr">$$${eq.latex}$$</div>`
-        : `<span class="math-eq-inline" dir="ltr">$${eq.latex}$</span>`
-    )
-    .join(" ");
+  return ordered;
 }
 
 export async function convertDocxFileToHtml(file) {
@@ -136,62 +174,42 @@ export async function convertDocxFileToHtml(file) {
   const container = document.createElement("div");
   container.innerHTML = result.value || "";
 
-  const docEqParagraphs = await extractParagraphEquationsFromDocx(file);
+  const orderedMathParagraphs = await extractOrderedMathParagraphs(file);
   const htmlBlocks = [...container.querySelectorAll("p, li, h1, h2, h3, h4, td, th")];
-  const matchedEqIndices = new Set();
+  const usedIndices = new Set();
 
   for (const blockEl of htmlBlocks) {
     const normBlock = normalizeArabicText(blockEl.textContent || "");
     if (!normBlock) continue;
 
-    const matchIdx = docEqParagraphs.findIndex((item, idx) => {
-      if (matchedEqIndices.has(idx) || !item.normText) return false;
-      const shortBlock = normBlock.slice(0, 24);
-      const shortDoc = item.normText.slice(0, 24);
+    // البحث عن الفقرة المطابقة بالترتيب المتسلسل دون تقديم أو تأخير
+    const matchIdx = orderedMathParagraphs.findIndex((item, idx) => {
+      if (usedIndices.has(idx) || !item.normText) return false;
+      const wordsBlock = normBlock.split(" ").filter(Boolean);
+      const wordsDoc = item.normText.split(" ").filter(Boolean);
+      const commonWords = wordsBlock.filter((w) => w.length >= 2 && wordsDoc.includes(w));
       return (
         normBlock.includes(item.normText) ||
         item.normText.includes(normBlock) ||
-        (shortBlock.length >= 6 && item.normText.includes(shortBlock)) ||
-        (shortDoc.length >= 6 && normBlock.includes(shortDoc))
+        commonWords.length >= Math.min(3, Math.max(1, Math.min(wordsBlock.length, wordsDoc.length)))
       );
     });
 
     if (matchIdx !== -1) {
-      matchedEqIndices.add(matchIdx);
-      const span = document.createElement("span");
-      span.innerHTML = ` ${buildEquationsHtml(docEqParagraphs[matchIdx].equations)}`;
-      blockEl.appendChild(span);
+      usedIndices.add(matchIdx);
+      blockEl.innerHTML = `<span dir="rtl">${orderedMathParagraphs[matchIdx].html}</span>`;
     }
   }
 
-  // توزيع أي معادلات متبقية على الفقرات غير الفارغة بالترتيب داخل الدرس دون عنوان مجمّع في الأسفل
-  const remainingEqs = docEqParagraphs
-    .filter((_, idx) => !matchedEqIndices.has(idx))
-    .flatMap((x) => x.equations);
-
-  if (remainingEqs.length > 0) {
-    const nonEmptyBlocks = htmlBlocks.filter((el) => (el.textContent || "").trim().length > 0);
-    if (nonEmptyBlocks.length > 0) {
-      const step = Math.max(1, Math.floor(nonEmptyBlocks.length / remainingEqs.length));
-      let eqIndex = 0;
-      for (let i = 0; i < nonEmptyBlocks.length && eqIndex < remainingEqs.length; i += step) {
-        const span = document.createElement("span");
-        span.innerHTML = ` ${buildEquationsHtml([remainingEqs[eqIndex]])}`;
-        nonEmptyBlocks[i].appendChild(span);
-        eqIndex++;
-      }
-      while (eqIndex < remainingEqs.length) {
-        const span = document.createElement("span");
-        span.innerHTML = ` ${buildEquationsHtml([remainingEqs[eqIndex]])}`;
-        nonEmptyBlocks[nonEmptyBlocks.length - 1].appendChild(span);
-        eqIndex++;
-      }
-    } else {
+  // إذا وُجدت فقرات معادلات لم تُطابق كتلة HTML، ندرج كل واحدة في فقرة مستقلة بترتيبها الأصلي
+  orderedMathParagraphs.forEach((item, idx) => {
+    if (!usedIndices.has(idx)) {
       const p = document.createElement("p");
-      p.innerHTML = buildEquationsHtml(remainingEqs);
+      p.setAttribute("dir", "rtl");
+      p.innerHTML = item.html;
       container.appendChild(p);
     }
-  }
+  });
 
   return `<div class="math-rtl-doc" dir="rtl">${container.innerHTML}</div>`;
 }

@@ -82,9 +82,11 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
 
 els.adminLoginBtn.addEventListener("click", async () => {
   try {
+    showStatus("جاري التحقق من بيانات الدخول...", "info");
     await loginUser(els.adminEmail.value, els.adminPassword.value);
-  } catch {
-    showStatus("بيانات الدخول غير صحيحة.", "error");
+  } catch (err) {
+    const code = err?.code || "unknown-error";
+    showStatus(`تعذر تسجيل الدخول (${code}): ${err?.message || "تحقق من البريد وكلمة المرور."}`, "error");
   }
 });
 
@@ -115,10 +117,14 @@ watchAuth(async (user, profile) => {
   els.adminLogoutBtn.classList.remove("hidden");
   els.geminiKeyInput.value = getSavedGeminiKey();
 
-  await ensureDefaultGrades();
-  await initCurriculum();
-  await loadUsersSection();
-  await loadSettingsSection();
+  try {
+    await ensureDefaultGrades();
+    await initCurriculum();
+    await loadUsersSection();
+    await loadSettingsSection();
+  } catch (err) {
+    showStatus(`تم الدخول ولكن حدث خطأ أثناء تحميل البيانات (${err?.code || "error"}): ${err?.message || ""}`, "error");
+  }
 });
 
 async function initCurriculum() {

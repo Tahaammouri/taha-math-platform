@@ -51,7 +51,6 @@ function convertOmmlNodeToLatex(ommlXml) {
     return `{${base}}_{${sub}}`;
   });
 
-  // استخراج أي نصوص رياضية متبقية
   out = out.replace(/<[^>]+>/g, " ");
   return decodeXmlEntities(out)
     .replace(/\s+/g, " ")
@@ -60,36 +59,45 @@ function convertOmmlNodeToLatex(ommlXml) {
     .trim();
 }
 
-async function extractOmmlEquationsFromDocx(file) {
+async function extractParagraphEquationsFromDocx(file) {
   if (typeof window.JSZip === "undefined") return [];
   const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
   const docXmlFile = zip.file("word/document.xml");
   if (!docXmlFile) return [];
 
   const xmlText = await docXmlFile.async("string");
-  const equations = [];
+  const paragraphs = [...xmlText.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)];
+  const result = [];
 
-  // المعادلات المستقلة m:oMathPara والمعادلات المضمّنة m:oMath
-  const paraMatches = [...xmlText.matchAll(/<m:oMathPara>([\s\S]*?)<\/m:oMathPara>/g)];
-  for (const m of paraMatches) {
-    const latex = convertOmmlNodeToLatex(m[1]);
-    if (latex) equations.push({ display: true, latex });
-  }
+  for (const pMatch of paragraphs) {
+    const pXml = pMatch[1];
+    const pText = [...pXml.matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)]
+      .map((t) => decodeXmlEntities(t[1]))
+      .join("")
+      .replace(/\s+/g, " ")
+      .trim();
 
-  const inlineMatches = [...xmlText.matchAll(/<m:oMath>([\s\S]*?)<\/m:oMath>/g)];
-  for (const m of inlineMatches) {
-    if (xmlText.includes(`<m:oMathPara>`)) {
-      // تجنب التكرار إذا كانت مضمّنة داخل oMathPara
-      const insidePara = paraMatches.some((p) => p[0].includes(m[0]));
-      if (insidePara) continue;
+    const eqs = [];
+    const paraEqs = [...pXml.matchAll(/<m:oMathPara>([\s\S]*?)<\/m:oMathPara>/g)];
+    for (const pe of paraEqs) {
+      const latex = convertOmmlNodeToLatex(pe[1]);
+      if (latex) eqs.push({ display: true, latex });
     }
-    const latex = convertOmmlNodeToLatex(m[1]);
-    const fallbackText = extractMathTextNodes(m[1]);
-    const finalExpr = latex || fallbackText;
-    if (finalExpr) equations.push({ display: false, latex: finalExpr });
+
+    const inlineEqs = [...pXml.matchAll(/<m:oMath>([\s\S]*?)<\/m:oMath>/g)];
+    for (const ie of inlineEqs) {
+      const insidePara = paraEqs.some((pe) => pe[0].includes(ie[0]));
+      if (insidePara) continue;
+      const latex = convertOmmlNodeToLatex(ie[1]) || extractMathTextNodes(ie[1]);
+      if (latex) eqs.push({ display: false, latex });
+    }
+
+    if (eqs.length > 0) {
+      result.push({ text: pText, equations: eqs });
+    }
   }
 
-  return equations;
+  return result;
 }
 
 export async function convertDocxFileToHtml(file) {
@@ -100,29 +108,58 @@ export async function convertDocxFileToHtml(file) {
 
   const arrayBuffer = await file.arrayBuffer();
   const result = await window.mammoth.convertToHtml({ arrayBuffer });
-  let html = result.value || "";
+  const container = document.createElement("div");
+  container.innerHTML = result.value || "";
 
-  // استخراج معادلات Word وتضمينها بصيغة MathJax إذا لم تظهر تلقائياً
-  const equations = await extractOmmlEquationsFromDocx(file);
-  let equationsSection = "";
-  if (equations.length > 0) {
-    const itemsHtml = equations
-      .map((eq, idx) =>
-        eq.display
-          ? `<div class="math-eq-item"><strong>معادلة ${idx + 1}:</strong> $$${eq.latex}$$</div>`
-          : `<span class="math-eq-inline">$${eq.latex}$</span>`
-      )
-      .join(" ");
+  const docEqParagraphs = await extractParagraphEquationsFromDocx(file);
+  const htmlParagraphs = [...container.querySelectorAll("p")];
 
-    equationsSection = `
-      <div class="imported-docx-equations" dir="rtl">
-        <h4>المعادلات والكسور المستخرجة من ملف Word:</h4>
-        <div>${itemsHtml}</div>
-      </div>
-    `;
+  let eqCursor = 0;
+  for (const pEl of htmlParagraphs) {
+    const currentText = (pEl.textContent || "").replace(/\s+/g, " ").trim();
+    if (!currentText) continue;
+
+    // البحث عن الفقرة المطابقة في Word التي تحتوي معادلات
+    const matchIdx = docEqParagraphs.findIndex(
+      (item, idx) =>
+        idx >= eqCursor &&
+        item.text &&
+        (currentText.includes(item.text) || item.text.includes(currentText))
+    );
+
+    if (matchIdx !== -1) {
+      const matched = docEqParagraphs[matchIdx];
+      eqCursor = matchIdx + 1;
+
+      const eqHtml = matched.equations
+        .map((eq) =>
+          eq.display
+            ? `<div class="math-eq-inline-block" dir="ltr">$$${eq.latex}$$</div>`
+            : `<span class="math-eq-inline" dir="ltr">$${eq.latex}$</span>`
+        )
+        .join(" ");
+
+      const span = document.createElement("span");
+      span.innerHTML = ` ${eqHtml}`;
+      pEl.appendChild(span);
+    }
   }
 
-  return `<div class="math-rtl-doc" dir="rtl">${html}${equationsSection}</div>`;
+  // إذا بقيت معادلات لم تجد فقرة مطابقة، ندرجها بعد آخر فقرة غير فارغة داخل الدرس
+  const remaining = docEqParagraphs.slice(eqCursor).flatMap((x) => x.equations);
+  if (remaining.length > 0) {
+    const fallbackP = document.createElement("p");
+    fallbackP.innerHTML = remaining
+      .map((eq) =>
+        eq.display
+          ? `<div class="math-eq-inline-block" dir="ltr">$$${eq.latex}$$</div>`
+          : `<span class="math-eq-inline" dir="ltr">$${eq.latex}$</span>`
+      )
+      .join(" ");
+    container.appendChild(fallbackP);
+  }
+
+  return `<div class="math-rtl-doc" dir="rtl">${container.innerHTML}</div>`;
 }
 
 export async function renderMath(element = null) {

@@ -54,7 +54,8 @@ els.loginBtn.addEventListener("click", async () => {
   try {
     await loginUser(els.loginEmail.value, els.loginPassword.value);
   } catch (err) {
-    showStatus("تعذر تسجيل الدخول: تأكد من البريد وكلمة المرور.", "error");
+    const code = err?.code || "unknown-error";
+    showStatus(`تعذر تسجيل الدخول (${code}): تحقق من البريد وكلمة المرور.`, "error");
   }
 });
 
@@ -69,7 +70,8 @@ els.registerBtn.addEventListener("click", async () => {
     );
     showStatus("تم إنشاء الحساب بنجاح وهو بانتظار موافقة الإدارة.", "info");
   } catch (err) {
-    showStatus("تعذر إنشاء الحساب: تحقق من صحة البيانات المدخلة.", "error");
+    const code = err?.code || "unknown-error";
+    showStatus(`تعذر إنشاء الحساب (${code}): تحقق من صحة البيانات المدخلة.`, "error");
   }
 });
 
@@ -119,7 +121,7 @@ async function loadGrades(preferredGradeId = "") {
     }
     await loadUnits();
   } catch (err) {
-    showStatus("تعذر تحميل الصفوف الدراسية.", "error");
+    showStatus(`تعذر تحميل الصفوف الدراسية (${err?.code || "error"}).`, "error");
   }
 }
 

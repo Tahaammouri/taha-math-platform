@@ -49,6 +49,14 @@ export async function addUnit(gradeId, title, order = 1) {
   return ref.id;
 }
 
+export async function updateUnit(gradeId, unitId, title, order = 1) {
+  await updateDoc(doc(db, "grades", gradeId, "units", unitId), {
+    title: title.trim(),
+    order: Number(order) || 1,
+    updatedAt: serverTimestamp()
+  });
+}
+
 export async function deleteUnit(gradeId, unitId) {
   await deleteDoc(doc(db, "grades", gradeId, "units", unitId));
 }

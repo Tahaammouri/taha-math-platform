@@ -39,6 +39,32 @@ const els = {
 
 let currentLessons = [];
 
+function ensureStudentBookSelector() {
+  const bar = els.learningSection?.querySelector(".grid-3");
+  if (!bar || document.getElementById("bookSelect")) return;
+
+  bar.classList.remove("grid-3");
+  bar.classList.add("grid-4");
+
+  const bookDiv = document.createElement("div");
+  bookDiv.innerHTML = `
+    <label for="bookSelect">الكتاب</label>
+    <select id="bookSelect">
+      <option value="all">جميع الكتب (جبر وهندسة)</option>
+      <option value="جبر">جبر</option>
+      <option value="هندسة">هندسة</option>
+    </select>
+  `;
+  const gradeParent = els.gradeSelect?.parentElement;
+  if (gradeParent && gradeParent.nextSibling) {
+    bar.insertBefore(bookDiv, gradeParent.nextSibling);
+  } else {
+    bar.appendChild(bookDiv);
+  }
+
+  document.getElementById("bookSelect").addEventListener("change", loadLessons);
+}
+
 function showStatus(msg, type = "info") {
   els.statusBox.textContent = msg;
   els.statusBox.className = `status-msg show ${type}`;
@@ -107,6 +133,7 @@ watchAuth(async (user, profile) => {
 
   els.pendingSection.classList.add("hidden");
   els.learningSection.classList.remove("hidden");
+  ensureStudentBookSelector();
   await loadGrades(profile?.gradeId);
 });
 
@@ -144,15 +171,22 @@ async function loadUnits() {
 async function loadLessons() {
   const gradeId = els.gradeSelect.value;
   const unitId = els.unitSelect.value;
+  const selectedBook = document.getElementById("bookSelect")?.value || "all";
+
   els.lessonSelect.innerHTML = "";
   els.lessonViewer.classList.add("hidden");
   els.quizSection.classList.add("hidden");
   if (!gradeId || !unitId) return;
 
-  currentLessons = await getLessons(gradeId, unitId);
+  const allLessons = await getLessons(gradeId, unitId);
+  currentLessons =
+    selectedBook === "all"
+      ? allLessons
+      : allLessons.filter((l) => (l.bookType || "جبر") === selectedBook);
+
   els.lessonSelect.innerHTML = currentLessons.length
     ? currentLessons.map((l) => `<option value="${l.id}">${l.title}</option>`).join("")
-    : `<option value="">لا توجد دروس بعد</option>`;
+    : `<option value="">لا توجد دروس في هذا الكتاب بعد</option>`;
 
   await renderSelectedLesson();
 }

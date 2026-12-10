@@ -7,6 +7,17 @@ function decodeXmlEntities(str = "") {
     .replace(/&#39;/g, "'");
 }
 
+function normalizeArabicText(str = "") {
+  return str
+    .replace(/[إأآا]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[^\u0600-\u06FF0-9a-zA-Z\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
 function extractMathTextNodes(xmlFragment) {
   const matches = [...xmlFragment.matchAll(/<m:t[^>]*>([\s\S]*?)<\/m:t>/g)];
   return matches.map((m) => decodeXmlEntities(m[1])).join("").trim();
@@ -93,11 +104,25 @@ async function extractParagraphEquationsFromDocx(file) {
     }
 
     if (eqs.length > 0) {
-      result.push({ text: pText, equations: eqs });
+      result.push({
+        text: pText,
+        normText: normalizeArabicText(pText),
+        equations: eqs
+      });
     }
   }
 
   return result;
+}
+
+function buildEquationsHtml(equations) {
+  return equations
+    .map((eq) =>
+      eq.display
+        ? `<div class="math-eq-inline-block" dir="ltr">$$${eq.latex}$$</div>`
+        : `<span class="math-eq-inline" dir="ltr">$${eq.latex}$</span>`
+    )
+    .join(" ");
 }
 
 export async function convertDocxFileToHtml(file) {
@@ -112,51 +137,60 @@ export async function convertDocxFileToHtml(file) {
   container.innerHTML = result.value || "";
 
   const docEqParagraphs = await extractParagraphEquationsFromDocx(file);
-  const htmlParagraphs = [...container.querySelectorAll("p")];
+  const htmlBlocks = [...container.querySelectorAll("p, li, h1, h2, h3, h4, td, th")];
+  const matchedEqIndices = new Set();
 
-  let eqCursor = 0;
-  for (const pEl of htmlParagraphs) {
-    const currentText = (pEl.textContent || "").replace(/\s+/g, " ").trim();
-    if (!currentText) continue;
+  for (const blockEl of htmlBlocks) {
+    const normBlock = normalizeArabicText(blockEl.textContent || "");
+    if (!normBlock) continue;
 
-    // البحث عن الفقرة المطابقة في Word التي تحتوي معادلات
-    const matchIdx = docEqParagraphs.findIndex(
-      (item, idx) =>
-        idx >= eqCursor &&
-        item.text &&
-        (currentText.includes(item.text) || item.text.includes(currentText))
-    );
+    const matchIdx = docEqParagraphs.findIndex((item, idx) => {
+      if (matchedEqIndices.has(idx) || !item.normText) return false;
+      const shortBlock = normBlock.slice(0, 24);
+      const shortDoc = item.normText.slice(0, 24);
+      return (
+        normBlock.includes(item.normText) ||
+        item.normText.includes(normBlock) ||
+        (shortBlock.length >= 6 && item.normText.includes(shortBlock)) ||
+        (shortDoc.length >= 6 && normBlock.includes(shortDoc))
+      );
+    });
 
     if (matchIdx !== -1) {
-      const matched = docEqParagraphs[matchIdx];
-      eqCursor = matchIdx + 1;
-
-      const eqHtml = matched.equations
-        .map((eq) =>
-          eq.display
-            ? `<div class="math-eq-inline-block" dir="ltr">$$${eq.latex}$$</div>`
-            : `<span class="math-eq-inline" dir="ltr">$${eq.latex}$</span>`
-        )
-        .join(" ");
-
+      matchedEqIndices.add(matchIdx);
       const span = document.createElement("span");
-      span.innerHTML = ` ${eqHtml}`;
-      pEl.appendChild(span);
+      span.innerHTML = ` ${buildEquationsHtml(docEqParagraphs[matchIdx].equations)}`;
+      blockEl.appendChild(span);
     }
   }
 
-  // إذا بقيت معادلات لم تجد فقرة مطابقة، ندرجها بعد آخر فقرة غير فارغة داخل الدرس
-  const remaining = docEqParagraphs.slice(eqCursor).flatMap((x) => x.equations);
-  if (remaining.length > 0) {
-    const fallbackP = document.createElement("p");
-    fallbackP.innerHTML = remaining
-      .map((eq) =>
-        eq.display
-          ? `<div class="math-eq-inline-block" dir="ltr">$$${eq.latex}$$</div>`
-          : `<span class="math-eq-inline" dir="ltr">$${eq.latex}$</span>`
-      )
-      .join(" ");
-    container.appendChild(fallbackP);
+  // توزيع أي معادلات متبقية على الفقرات غير الفارغة بالترتيب داخل الدرس دون عنوان مجمّع في الأسفل
+  const remainingEqs = docEqParagraphs
+    .filter((_, idx) => !matchedEqIndices.has(idx))
+    .flatMap((x) => x.equations);
+
+  if (remainingEqs.length > 0) {
+    const nonEmptyBlocks = htmlBlocks.filter((el) => (el.textContent || "").trim().length > 0);
+    if (nonEmptyBlocks.length > 0) {
+      const step = Math.max(1, Math.floor(nonEmptyBlocks.length / remainingEqs.length));
+      let eqIndex = 0;
+      for (let i = 0; i < nonEmptyBlocks.length && eqIndex < remainingEqs.length; i += step) {
+        const span = document.createElement("span");
+        span.innerHTML = ` ${buildEquationsHtml([remainingEqs[eqIndex]])}`;
+        nonEmptyBlocks[i].appendChild(span);
+        eqIndex++;
+      }
+      while (eqIndex < remainingEqs.length) {
+        const span = document.createElement("span");
+        span.innerHTML = ` ${buildEquationsHtml([remainingEqs[eqIndex]])}`;
+        nonEmptyBlocks[nonEmptyBlocks.length - 1].appendChild(span);
+        eqIndex++;
+      }
+    } else {
+      const p = document.createElement("p");
+      p.innerHTML = buildEquationsHtml(remainingEqs);
+      container.appendChild(p);
+    }
   }
 
   return `<div class="math-rtl-doc" dir="rtl">${container.innerHTML}</div>`;

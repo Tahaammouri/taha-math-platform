@@ -81,6 +81,12 @@ html, body {
   gap: 14px;
 }
 
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
 label {
   display: block;
   font-weight: 600;
@@ -182,6 +188,21 @@ textarea {
   height: auto;
   display: block;
   margin: 10px auto;
+}
+
+.imported-docx-equations {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.math-eq-item {
+  margin: 8px 0;
+}
+
+.math-eq-inline {
+  margin: 0 6px;
+  display: inline-block;
 }
 
 .list-item {

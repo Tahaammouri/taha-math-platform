@@ -4,6 +4,8 @@ import {
   getGrades,
   getUnits,
   addUnit,
+  updateUnit,
+  deleteUnit,
   getLessons,
   saveLesson,
   deleteLesson,
@@ -64,7 +66,29 @@ const els = {
 };
 
 let editingLessonId = null;
+let editingUnitId = null;
+let currentUnits = [];
 let currentLessons = [];
+
+function ensureUnitsManagerUi() {
+  if (document.getElementById("unitsManagerCard")) return;
+  const lessonsTab = document.getElementById("lessonsTab");
+  if (!lessonsTab) return;
+
+  const card = document.createElement("div");
+  card.id = "unitsManagerCard";
+  card.className = "card";
+  card.innerHTML = `
+    <h3>إدارة وحدات الصف الحالي (تعديل / حذف)</h3>
+    <div id="unitsList"></div>
+  `;
+  const lessonsCard = els.lessonsList?.closest(".card");
+  if (lessonsCard) {
+    lessonsTab.insertBefore(card, lessonsCard);
+  } else {
+    lessonsTab.appendChild(card);
+  }
+}
 
 function showStatus(msg, type = "info") {
   els.status.textContent = msg;
@@ -116,6 +140,7 @@ watchAuth(async (user, profile) => {
   els.panel.classList.remove("hidden");
   els.adminLogoutBtn.classList.remove("hidden");
   els.geminiKeyInput.value = getSavedGeminiKey();
+  ensureUnitsManagerUi();
 
   try {
     await ensureDefaultGrades();
@@ -133,12 +158,72 @@ async function initCurriculum() {
   await refreshUnits();
 }
 
+function renderUnitsList() {
+  const container = document.getElementById("unitsList");
+  if (!container) return;
+  const gradeId = els.admGrade.value;
+
+  container.innerHTML = currentUnits.length
+    ? currentUnits
+        .map(
+          (u) => `
+        <div class="list-item">
+          <div>
+            <strong>${u.title}</strong>
+            <span class="badge">الترتيب: ${u.order || 1}</span>
+          </div>
+          <div>
+            <button class="btn btn-sm edit-unit-btn" data-id="${u.id}">تعديل</button>
+            <button class="btn btn-sm btn-danger del-unit-btn" data-id="${u.id}">حذف</button>
+          </div>
+        </div>`
+        )
+        .join("")
+    : "<p>لا توجد وحدات مضافة لهذا الصف بعد.</p>";
+
+  container.querySelectorAll(".edit-unit-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const unit = currentUnits.find((x) => x.id === btn.dataset.id);
+      if (!unit) return;
+      editingUnitId = unit.id;
+      els.newUnitTitle.value = unit.title || "";
+      els.newUnitOrder.value = unit.order || 1;
+      els.addUnitBtn.textContent = "حفظ تعديل الوحدة";
+      showStatus("تم تحميل بيانات الوحدة للتعديل.");
+    });
+  });
+
+  container.querySelectorAll(".del-unit-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!confirm("هل أنت متأكد من حذف هذه الوحدة؟")) return;
+      try {
+        await deleteUnit(gradeId, btn.dataset.id);
+        if (editingUnitId === btn.dataset.id) {
+          editingUnitId = null;
+          els.newUnitTitle.value = "";
+          els.newUnitOrder.value = 1;
+          els.addUnitBtn.textContent = "إضافة وحدة";
+        }
+        await refreshUnits();
+        showStatus("تم حذف الوحدة.");
+      } catch (err) {
+        showStatus("تعذر حذف الوحدة.", "error");
+      }
+    });
+  });
+}
+
 async function refreshUnits() {
   const gradeId = els.admGrade.value;
-  const units = await getUnits(gradeId);
-  els.admUnit.innerHTML = units.length
-    ? units.map((u) => `<option value="${u.id}">${u.title}</option>`).join("")
+  editingUnitId = null;
+  els.addUnitBtn.textContent = "إضافة وحدة";
+  currentUnits = gradeId ? await getUnits(gradeId) : [];
+
+  els.admUnit.innerHTML = currentUnits.length
+    ? currentUnits.map((u) => `<option value="${u.id}">${u.title}</option>`).join("")
     : `<option value="">أضف وحدة أولاً</option>`;
+
+  renderUnitsList();
   await refreshLessons();
 }
 
@@ -210,12 +295,30 @@ els.addUnitBtn.addEventListener("click", async () => {
     showStatus("أدخل اسم الوحدة أولاً.", "error");
     return;
   }
-  const newUnitId = await addUnit(gradeId, title, els.newUnitOrder.value);
-  els.newUnitTitle.value = "";
-  await refreshUnits();
-  els.admUnit.value = newUnitId;
-  await refreshLessons();
-  showStatus("تمت إضافة الوحدة بنجاح.");
+
+  try {
+    if (editingUnitId) {
+      const targetId = editingUnitId;
+      await updateUnit(gradeId, targetId, title, els.newUnitOrder.value);
+      editingUnitId = null;
+      els.newUnitTitle.value = "";
+      els.newUnitOrder.value = 1;
+      els.addUnitBtn.textContent = "إضافة وحدة";
+      await refreshUnits();
+      els.admUnit.value = targetId;
+      await refreshLessons();
+      showStatus("تم تعديل الوحدة بنجاح.");
+    } else {
+      const newUnitId = await addUnit(gradeId, title, els.newUnitOrder.value);
+      els.newUnitTitle.value = "";
+      await refreshUnits();
+      els.admUnit.value = newUnitId;
+      await refreshLessons();
+      showStatus("تمت إضافة الوحدة بنجاح.");
+    }
+  } catch (err) {
+    showStatus("حدث خطأ أثناء حفظ الوحدة.", "error");
+  }
 });
 
 els.docxFileInput.addEventListener("change", async (e) => {

@@ -70,24 +70,62 @@ let editingUnitId = null;
 let currentUnits = [];
 let currentLessons = [];
 
-function ensureUnitsManagerUi() {
-  if (document.getElementById("unitsManagerCard")) return;
-  const lessonsTab = document.getElementById("lessonsTab");
-  if (!lessonsTab) return;
+function ensureBookSelectorAndUnitsUi() {
+  const bar = document.getElementById("curriculumBar");
+  if (bar && !document.getElementById("admBook")) {
+    bar.classList.remove("grid-3");
+    bar.classList.add("grid-4");
 
-  const card = document.createElement("div");
-  card.id = "unitsManagerCard";
-  card.className = "card";
-  card.innerHTML = `
-    <h3>إدارة وحدات الصف الحالي (تعديل / حذف)</h3>
-    <div id="unitsList"></div>
-  `;
-  const lessonsCard = els.lessonsList?.closest(".card");
-  if (lessonsCard) {
-    lessonsTab.insertBefore(card, lessonsCard);
-  } else {
-    lessonsTab.appendChild(card);
+    const bookDiv = document.createElement("div");
+    bookDiv.innerHTML = `
+      <label for="admBook">الكتاب</label>
+      <select id="admBook">
+        <option value="all">جميع الكتب (جبر وهندسة)</option>
+        <option value="جبر">جبر</option>
+        <option value="هندسة">هندسة</option>
+      </select>
+    `;
+    const gradeParent = els.admGrade?.parentElement;
+    if (gradeParent && gradeParent.nextSibling) {
+      bar.insertBefore(bookDiv, gradeParent.nextSibling);
+    } else {
+      bar.appendChild(bookDiv);
+    }
+
+    document.getElementById("admBook").addEventListener("change", () => {
+      if (
+        els.lessonBookInput &&
+        (document.getElementById("admBook").value === "جبر" ||
+          document.getElementById("admBook").value === "هندسة")
+      ) {
+        els.lessonBookInput.value = document.getElementById("admBook").value;
+      }
+      refreshLessons();
+    });
   }
+
+  if (!document.getElementById("unitsManagerCard")) {
+    const lessonsTab = document.getElementById("lessonsTab");
+    if (lessonsTab) {
+      const card = document.createElement("div");
+      card.id = "unitsManagerCard";
+      card.className = "card";
+      card.innerHTML = `
+        <h3>إدارة وحدات الصف الحالي (تعديل / حذف)</h3>
+        <div id="unitsList"></div>
+      `;
+      const lessonsCard = els.lessonsList?.closest(".card");
+      if (lessonsCard) {
+        lessonsTab.insertBefore(card, lessonsCard);
+      } else {
+        lessonsTab.appendChild(card);
+      }
+    }
+  }
+}
+
+function getSelectedBookFilter() {
+  return document.getElementById("admBook")?.value || "all";
 }
 
 function showStatus(msg, type = "info") {
@@ -140,7 +178,7 @@ watchAuth(async (user, profile) => {
   els.panel.classList.remove("hidden");
   els.adminLogoutBtn.classList.remove("hidden");
   els.geminiKeyInput.value = getSavedGeminiKey();
-  ensureUnitsManagerUi();
+  ensureBookSelectorAndUnitsUi();
 
   try {
     await ensureDefaultGrades();
@@ -230,7 +268,13 @@ async function refreshUnits() {
 async function refreshLessons() {
   const gradeId = els.admGrade.value;
   const unitId = els.admUnit.value;
-  currentLessons = gradeId && unitId ? await getLessons(gradeId, unitId) : [];
+  const selectedBook = getSelectedBookFilter();
+
+  const allLessons = gradeId && unitId ? await getLessons(gradeId, unitId) : [];
+  currentLessons =
+    selectedBook === "all"
+      ? allLessons
+      : allLessons.filter((l) => (l.bookType || "جبر") === selectedBook);
 
   els.admLesson.innerHTML = currentLessons.length
     ? currentLessons.map((l) => `<option value="${l.id}">${l.title}</option>`).join("")
@@ -260,7 +304,7 @@ function renderLessonsList() {
         </div>`
         )
         .join("")
-    : "<p>لا توجد دروس في هذه الوحدة.</p>";
+    : "<p>لا توجد دروس مطابقة للاختيار الحالي.</p>";
 
   els.lessonsList.querySelectorAll(".edit-lesson-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -325,9 +369,10 @@ els.docxFileInput.addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   try {
+    showStatus("جاري استيراد النص والمعادلات من ملف Word...");
     const html = await convertDocxFileToHtml(file);
     els.lessonExplanationInput.value = html;
-    showStatus("تم استيراد محتوى ملف Word إلى حقل شرح الدرس.");
+    showStatus("تم استيراد محتوى ملف Word والكسور والرموز إلى حقل شرح الدرس.");
   } catch (err) {
     showStatus(err.message || "تعذر قراءة ملف Word.", "error");
   }

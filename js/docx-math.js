@@ -5,16 +5,25 @@ export async function convertDocxFileToHtml(file) {
   }
   const arrayBuffer = await file.arrayBuffer();
   const result = await window.mammoth.convertToHtml({ arrayBuffer });
-  return `<div dir="rtl">${result.value || ""}</div>`;
+  const rawHtml = result.value || "";
+
+  return `<div class="math-rtl-doc" dir="rtl">${rawHtml}</div>`;
 }
 
 export async function renderMath(element = null) {
-  if (!window.MathJax || typeof window.MathJax.typesetPromise !== "function") {
-    return;
-  }
+  if (!window.MathJax) return;
+
   try {
-    const targets = element ? [element] : undefined;
-    await window.MathJax.typesetPromise(targets);
+    if (typeof window.MathJax.typesetPromise === "function") {
+      if (element) {
+        if (typeof window.MathJax.typesetClear === "function") {
+          window.MathJax.typesetClear([element]);
+        }
+        await window.MathJax.typesetPromise([element]);
+      } else {
+        await window.MathJax.typesetPromise();
+      }
+    }
   } catch (err) {
     console.warn("تنبيه MathJax:", err);
   }

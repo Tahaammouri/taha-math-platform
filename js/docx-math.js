@@ -35,17 +35,10 @@ function cleanLatexString(latex = "") {
     .replace(/\s+\}/g, "}")
     .trim();
 
-  // تصحيح كسور ناقصة الشرطة المائلة مثل frac{a}{b} -> \frac{a}{b}
   s = s.replace(/(^|[\s\(=+\-×÷])frac\{/g, "$1\\frac{");
-
-  // تصحيح left و right إذا نقصتهما الشرطة المائلة
   s = s.replace(/(^|[\s])left([(\[\{|.])/g, "$1\\left$2");
   s = s.replace(/(^|[\s])right([)\]\}|.])/g, "$1\\right$2");
-
-  // إزالة الشرطات المزدوجة أو المائلة الزائدة في نهاية التعبيرات الفردية
   s = s.replace(/(\\\\)+$/g, "").replace(/\\+$/g, "").trim();
-
-  // إذا كان التعبير عبارة عن \left... \right... بلا محتوى داخلي مفيد، ننظفه
   s = s.replace(/\\left\.\s*\\right\./g, "");
 
   return s.trim();
@@ -69,7 +62,6 @@ function mapDelimiterChar(chr = "") {
 function convertOmmlNodeToLatex(ommlXml) {
   let out = ommlXml;
 
-  // 1. تحويل المصفوفات m:m -> صفوف متعامدة تحت بعضها
   out = out.replace(/<m:m>([\s\S]*?)<\/m:m>/g, (_, matrixBody) => {
     const rows = [...matrixBody.matchAll(/<m:mr>([\s\S]*?)<\/m:mr>/g)];
     if (!rows.length) return "";
@@ -84,7 +76,6 @@ function convertOmmlNodeToLatex(ommlXml) {
     return ` \\begin{matrix} ${rowLatex} \\end{matrix} `;
   });
 
-  // 2. تحويل الأسطر العمودية المتعددة m:eqArr
   out = out.replace(/<m:eqArr>([\s\S]*?)<\/m:eqArr>/g, (_, eqArrBody) => {
     const items = [...eqArrBody.matchAll(/<m:e>([\s\S]*?)<\/m:e>/g)];
     if (!items.length) return "";
@@ -95,7 +86,6 @@ function convertOmmlNodeToLatex(ommlXml) {
     return ` \\begin{matrix} ${lines} \\end{matrix} `;
   });
 
-  // 3. تحويل الكسور m:f -> \frac{num}{den}
   out = out.replace(/<m:f>([\s\S]*?)<\/m:f>/g, (_, body) => {
     const numMatch = body.match(/<m:num>([\s\S]*?)<\/m:num>/);
     const denMatch = body.match(/<m:den>([\s\S]*?)<\/m:den>/);
@@ -104,7 +94,6 @@ function convertOmmlNodeToLatex(ommlXml) {
     return ` \\frac{${num}}{${den}} `;
   });
 
-  // 4. تحويل الجذور m:rad
   out = out.replace(/<m:rad>([\s\S]*?)<\/m:rad>/g, (_, body) => {
     const degMatch = body.match(/<m:deg>([\s\S]*?)<\/m:deg>/);
     const eMatch = body.match(/<m:e>([\s\S]*?)<\/m:e>/);
@@ -113,7 +102,6 @@ function convertOmmlNodeToLatex(ommlXml) {
     return degText ? ` \\sqrt[${degText}]{${baseText}} ` : ` \\sqrt{${baseText}} `;
   });
 
-  // 5. تحويل الأسس m:sSup
   out = out.replace(/<m:sSup>([\s\S]*?)<\/m:sSup>/g, (_, body) => {
     const eMatch = body.match(/<m:e>([\s\S]*?)<\/m:e>/);
     const supMatch = body.match(/<m:sup>([\s\S]*?)<\/m:sup>/);
@@ -122,7 +110,6 @@ function convertOmmlNodeToLatex(ommlXml) {
     return `{${base}}^{${sup}}`;
   });
 
-  // 6. تحويل الأدلة السفلية m:sSub
   out = out.replace(/<m:sSub>([\s\S]*?)<\/m:sSub>/g, (_, body) => {
     const eMatch = body.match(/<m:e>([\s\S]*?)<\/m:e>/);
     const subMatch = body.match(/<m:sub>([\s\S]*?)<\/m:sub>/);
@@ -131,7 +118,6 @@ function convertOmmlNodeToLatex(ommlXml) {
     return `{${base}}_{${sub}}`;
   });
 
-  // 7. تحويل الأقواس والمجموعات m:d
   out = out.replace(/<m:d>([\s\S]*?)<\/m:d>/g, (_, dBody) => {
     const begMatch = dBody.match(/<m:begChr\b[^>]*m:val="([^"]*)"/);
     const endMatch = dBody.match(/<m:endChr\b[^>]*m:val="([^"]*)"/);
@@ -243,16 +229,57 @@ async function extractOrderedMathParagraphs(file) {
 }
 
 function repairRawLatexInHtmlString(htmlStr = "") {
-  return htmlStr.replace(
-    /(\\frac\{[^{}]+\}\{[^{}]+\}|\\sqrt(?:\[[^\]]*\])?\{[^{}]+\}|\\left[a-zA-Z()\[\]{|.]+\s*[^<$]+?\\right[a-zA-Z()\]}{|.]+)/g,
-    (match, _, offset, fullStr) => {
-      const before = fullStr.slice(Math.max(0, offset - 2), offset);
-      const after = fullStr.slice(offset + match.length, offset + match.length + 2);
-      if (before.includes("$") || after.includes("$")) return match;
-      const wrapped = wrapMathToken(match, false);
-      return wrapped || match;
+  const temp = document.createElement("div");
+  temp.innerHTML = htmlStr;
+
+  const walker = document.createTreeWalker(temp, NodeFilter.SHOW_TEXT);
+  const textNodes = [];
+  let node;
+  while ((node = walker.nextNode())) {
+    if (node.nodeValue && node.nodeValue.trim()) {
+      textNodes.push(node);
     }
-  );
+  }
+
+  const exprRegex =
+    /(\\?(?:frac|sqrt(?:\[[^\]]*\])?|left[a-zA-Z()\[\]{|.]*|right[a-zA-Z()\[\]{|.]*|sin|cos|tan|Rightarrow|Leftrightarrow|perp|parallel)\s*(?:\{[^{}]*\})+)/g;
+
+  for (const tn of textNodes) {
+    const parentTag = tn.parentElement?.tagName || "";
+    if (parentTag === "SCRIPT" || parentTag === "STYLE") continue;
+    const parentText = tn.parentElement?.textContent || "";
+    if (parentText.includes("$")) continue;
+
+    const val = tn.nodeValue;
+    if (!exprRegex.test(val)) continue;
+    exprRegex.lastIndex = 0;
+
+    const frag = document.createDocumentFragment();
+    let lastIdx = 0;
+    let m;
+    while ((m = exprRegex.exec(val)) !== null) {
+      if (m.index > lastIdx) {
+        frag.appendChild(document.createTextNode(val.slice(lastIdx, m.index)));
+      }
+      const cleanedExpr = cleanLatexString(m[0]);
+      if (cleanedExpr) {
+        const span = document.createElement("span");
+        span.className = "math-eq-inline";
+        span.setAttribute("dir", "ltr");
+        span.textContent = `$${cleanedExpr}$`;
+        frag.appendChild(span);
+      } else {
+        frag.appendChild(document.createTextNode(m[0]));
+      }
+      lastIdx = m.index + m[0].length;
+    }
+    if (lastIdx < val.length) {
+      frag.appendChild(document.createTextNode(val.slice(lastIdx)));
+    }
+    tn.parentNode.replaceChild(frag, tn);
+  }
+
+  return temp.innerHTML;
 }
 
 export async function convertDocxFileToHtml(file) {

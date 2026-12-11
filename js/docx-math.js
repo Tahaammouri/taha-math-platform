@@ -31,10 +31,46 @@ function extractMathTextNodes(xmlFragment) {
   return matches.map((m) => decodeXmlEntities(m[1])).join("").trim();
 }
 
+function mapDelimiterChar(chr = "") {
+  const clean = decodeXmlEntities(chr).trim();
+  if (!clean) return "";
+  if (clean === "{" || clean === "}") return `\\${clean}`;
+  if (clean === "[" || clean === "]") return clean;
+  if (clean === "(" || clean === ")") return clean;
+  if (clean === "|") return "|";
+  return clean;
+}
+
 function convertOmmlNodeToLatex(ommlXml) {
   let out = ommlXml;
 
-  // تحويل الكسور m:f -> \frac{num}{den}
+  // 1. تحويل المصفوفات m:m -> صفوف متعامدة تحت بعضها
+  out = out.replace(/<m:m>([\s\S]*?)<\/m:m>/g, (_, matrixBody) => {
+    const rows = [...matrixBody.matchAll(/<m:mr>([\s\S]*?)<\/m:mr>/g)];
+    if (!rows.length) return "";
+    const rowLatex = rows
+      .map((rMatch) => {
+        const cells = [...rMatch[1].matchAll(/<m:e>([\s\S]*?)<\/m:e>/g)];
+        return cells
+          .map((cMatch) => convertOmmlNodeToLatex(cMatch[1]).trim() || "\\cdot")
+          .join(" & ");
+      })
+      .join(" \\\\ ");
+    return ` \\begin{matrix} ${rowLatex} \\end{matrix} `;
+  });
+
+  // 2. تحويل الأسطر العمودية المتعددة m:eqArr -> أسطر متتالية تحت بعضها
+  out = out.replace(/<m:eqArr>([\s\S]*?)<\/m:eqArr>/g, (_, eqArrBody) => {
+    const items = [...eqArrBody.matchAll(/<m:e>([\s\S]*?)<\/m:e>/g)];
+    if (!items.length) return "";
+    const lines = items
+      .map((item) => convertOmmlNodeToLatex(item[1]).trim())
+      .filter(Boolean)
+      .join(" \\\\ ");
+    return ` \\begin{matrix} ${lines} \\end{matrix} `;
+  });
+
+  // 3. تحويل الكسور m:f -> \frac{num}{den}
   out = out.replace(/<m:f>([\s\S]*?)<\/m:f>/g, (_, body) => {
     const numMatch = body.match(/<m:num>([\s\S]*?)<\/m:num>/);
     const denMatch = body.match(/<m:den>([\s\S]*?)<\/m:den>/);
@@ -43,7 +79,7 @@ function convertOmmlNodeToLatex(ommlXml) {
     return ` \\frac{${num}}{${den}} `;
   });
 
-  // تحويل الجذور m:rad -> \sqrt[deg]{base} أو \sqrt{base}
+  // 4. تحويل الجذور m:rad -> \sqrt[deg]{base} أو \sqrt{base}
   out = out.replace(/<m:rad>([\s\S]*?)<\/m:rad>/g, (_, body) => {
     const degMatch = body.match(/<m:deg>([\s\S]*?)<\/m:deg>/);
     const eMatch = body.match(/<m:e>([\s\S]*?)<\/m:e>/);
@@ -52,7 +88,7 @@ function convertOmmlNodeToLatex(ommlXml) {
     return degText ? ` \\sqrt[${degText}]{${baseText}} ` : ` \\sqrt{${baseText}} `;
   });
 
-  // تحويل الأسس m:sSup -> {base}^{exp}
+  // 5. تحويل الأسس m:sSup -> {base}^{exp}
   out = out.replace(/<m:sSup>([\s\S]*?)<\/m:sSup>/g, (_, body) => {
     const eMatch = body.match(/<m:e>([\s\S]*?)<\/m:e>/);
     const supMatch = body.match(/<m:sup>([\s\S]*?)<\/m:sup>/);
@@ -61,13 +97,29 @@ function convertOmmlNodeToLatex(ommlXml) {
     return `{${base}}^{${sup}}`;
   });
 
-  // تحويل الأدلة السفلية m:sSub -> {base}_{sub}
+  // 6. تحويل الأدلة السفلية m:sSub -> {base}_{sub}
   out = out.replace(/<m:sSub>([\s\S]*?)<\/m:sSub>/g, (_, body) => {
     const eMatch = body.match(/<m:e>([\s\S]*?)<\/m:e>/);
     const subMatch = body.match(/<m:sub>([\s\S]*?)<\/m:sub>/);
     const base = convertOmmlNodeToLatex(eMatch ? eMatch[1] : "").trim();
     const sub = convertOmmlNodeToLatex(subMatch ? subMatch[1] : "").trim();
     return `{${base}}_{${sub}}`;
+  });
+
+  // 7. تحويل الأقواس والمجموعات m:d -> \left...\right...
+  out = out.replace(/<m:d>([\s\S]*?)<\/m:d>/g, (_, dBody) => {
+    const begMatch = dBody.match(/<m:begChr\b[^>]*m:val="([^"]*)"/);
+    const endMatch = dBody.match(/<m:endChr\b[^>]*m:val="([^"]*)"/);
+    const leftDelim = begMatch ? mapDelimiterChar(begMatch[1]) : "(";
+    const rightDelim = endMatch ? mapDelimiterChar(endMatch[1]) : ")";
+    const innerItems = [...dBody.matchAll(/<m:e>([\s\S]*?)<\/m:e>/g)]
+      .map((m) => convertOmmlNodeToLatex(m[1]).trim())
+      .filter(Boolean)
+      .join(" , ");
+
+    const leftExpr = leftDelim ? `\\left${leftDelim}` : "\\left.";
+    const rightExpr = rightDelim ? `\\right${rightDelim}` : "\\right.";
+    return ` ${leftExpr} ${innerItems} ${rightExpr} `;
   });
 
   out = out.replace(/<[^>]+>/g, " ");
@@ -79,8 +131,8 @@ function convertOmmlNodeToLatex(ommlXml) {
 }
 
 function buildOrderedParagraphHtml(pXml) {
-  // استخراج العناصر بالترتيب الحقيقي داخل الفقرة: إما نص عادي (<w:r>) أو معادلة (<m:oMathPara> / <m:oMath>)
-  const tokenRegex = /<m:oMathPara>[\s\S]*?<\/m:oMathPara>|<m:oMath>[\s\S]*?<\/m:oMath>|<w:r\b[^>]*>[\s\S]*?<\/w:r>/g;
+  const tokenRegex =
+    /<m:oMathPara>[\s\S]*?<\/m:oMathPara>|<m:oMath>[\s\S]*?<\/m:oMath>|<w:r\b[^>]*>[\s\S]*?<\/w:r>/g;
   const tokens = [...pXml.matchAll(tokenRegex)];
   if (!tokens.length) return null;
 
@@ -182,7 +234,6 @@ export async function convertDocxFileToHtml(file) {
     const normBlock = normalizeArabicText(blockEl.textContent || "");
     if (!normBlock) continue;
 
-    // البحث عن الفقرة المطابقة بالترتيب المتسلسل دون تقديم أو تأخير
     const matchIdx = orderedMathParagraphs.findIndex((item, idx) => {
       if (usedIndices.has(idx) || !item.normText) return false;
       const wordsBlock = normBlock.split(" ").filter(Boolean);
@@ -201,7 +252,6 @@ export async function convertDocxFileToHtml(file) {
     }
   }
 
-  // إذا وُجدت فقرات معادلات لم تُطابق كتلة HTML، ندرج كل واحدة في فقرة مستقلة بترتيبها الأصلي
   orderedMathParagraphs.forEach((item, idx) => {
     if (!usedIndices.has(idx)) {
       const p = document.createElement("p");

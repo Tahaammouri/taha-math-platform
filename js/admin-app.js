@@ -42,6 +42,7 @@ const els = {
   lessonOrderInput: document.getElementById("lessonOrderInput"),
   docxFileInput: document.getElementById("docxFileInput"),
   lessonExplanationInput: document.getElementById("lessonExplanationInput"),
+  examplesDocxFileInput: document.getElementById("examplesDocxFileInput"),
   lessonExamplesInput: document.getElementById("lessonExamplesInput"),
   saveLessonBtn: document.getElementById("saveLessonBtn"),
   clearLessonFormBtn: document.getElementById("clearLessonFormBtn"),
@@ -378,6 +379,19 @@ els.docxFileInput.addEventListener("change", async (e) => {
   }
 });
 
+els.examplesDocxFileInput?.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    showStatus("جاري استيراد التمارين والأمثلة المحلولة من ملف Word...");
+    const html = await convertDocxFileToHtml(file);
+    els.lessonExamplesInput.value = html;
+    showStatus("تم استيراد ملف التمارين المحلولة إلى حقل الأمثلة المحلولة.");
+  } catch (err) {
+    showStatus(err.message || "تعذر قراءة ملف التمارين المحلولة.", "error");
+  }
+});
+
 els.saveLessonBtn.addEventListener("click", async () => {
   const gradeId = els.admGrade.value;
   const unitId = els.admUnit.value;
@@ -406,6 +420,7 @@ els.saveLessonBtn.addEventListener("click", async () => {
     els.lessonExplanationInput.value = "";
     els.lessonExamplesInput.value = "";
     els.docxFileInput.value = "";
+    if (els.examplesDocxFileInput) els.examplesDocxFileInput.value = "";
     await refreshLessons();
     els.admLesson.value = savedId;
     await refreshLessonBankAndQuizzes();
@@ -421,6 +436,7 @@ els.clearLessonFormBtn.addEventListener("click", () => {
   els.lessonExplanationInput.value = "";
   els.lessonExamplesInput.value = "";
   els.docxFileInput.value = "";
+  if (els.examplesDocxFileInput) els.examplesDocxFileInput.value = "";
 });
 
 async function refreshLessonBankAndQuizzes() {

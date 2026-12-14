@@ -139,11 +139,16 @@ function convertOmmlNodeToLatex(ommlXml) {
     const base = cleanLatexString(convertOmmlNodeToLatex(eMatch ? eMatch[1] : ""));
     const accChr = decodeXmlEntities(chrMatch ? chrMatch[1] : "").trim();
     if (!base) return "";
-    if (accChr === "̄" || accChr === "¯") return ` \\overline{${base}} `;
-    if (accChr === "̂" || accChr === "^") return ` \\hat{${base}} `;
-    if (accChr === "̃" || accChr === "~") return ` \\tilde{${base}} `;
-    if (accChr === "̇") return ` \\dot{${base}} `;
-    return ` \\acute{${base}} `;
+    if (accChr === "̄" || accChr === "¯" || accChr === "‾") {
+      return ` \\overline{${base}} `;
+    }
+    if (accChr === "̃" || accChr === "~") {
+      return ` \\tilde{${base}} `;
+    }
+    if (accChr === "̇") {
+      return ` \\dot{${base}} `;
+    }
+    return ` \\widehat{${base}} `;
   });
 
   out = out.replace(/<m:m>([\s\S]*?)<\/m:m>/g, (_, matrixBody) => {

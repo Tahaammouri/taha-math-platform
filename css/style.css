@@ -174,7 +174,7 @@ textarea {
   border-color: var(--primary);
 }
 
-.lesson-content, .example-box, .exercises-box {
+.lesson-content, .example-box {
   background: var(--surface-alt);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -188,35 +188,7 @@ textarea {
   -webkit-box-decoration-break: clone;
 }
 
-.exercises-toolbar {
-  margin-bottom: 14px;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.exercise-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 14px 16px;
-  margin-bottom: 12px;
-}
-
-.exercise-question-body {
-  margin-top: 8px;
-  margin-bottom: 10px;
-}
-
-.exercise-solution {
-  margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: #f0fdfa;
-  border: 1px solid #99f6e4;
-  border-right: 4px solid var(--accent);
-}
-
-.lesson-content img, .example-box img, .exercises-box img {
+.lesson-content img, .example-box img {
   max-width: 100%;
   height: auto;
   display: block;

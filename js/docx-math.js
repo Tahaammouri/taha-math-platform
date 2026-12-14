@@ -139,6 +139,23 @@ function convertOmmlNodeToLatex(ommlXml) {
     const base = cleanLatexString(convertOmmlNodeToLatex(eMatch ? eMatch[1] : ""));
     const accChr = decodeXmlEntities(chrMatch ? chrMatch[1] : "").trim();
     if (!base) return "";
+
+    // فتحة أو شرطة مائلة
+    if (accChr === "´" || accChr === "́" || accChr === "′" || accChr === "׳" || accChr === "′") {
+      return ` \\acute{${base}} `;
+    }
+    // رمز زاوية / قبعة أو قوس زاوية
+    if (
+      accChr === "^" ||
+      accChr === "ˆ" ||
+      accChr === "̂" ||
+      accChr === "⌒" ||
+      accChr === "⌢" ||
+      accChr === "∠" ||
+      accChr === "∡"
+    ) {
+      return ` \\widehat{${base}} `;
+    }
     if (accChr === "̄" || accChr === "¯" || accChr === "‾") {
       return ` \\overline{${base}} `;
     }
@@ -148,7 +165,9 @@ function convertOmmlNodeToLatex(ommlXml) {
     if (accChr === "̇") {
       return ` \\dot{${base}} `;
     }
-    return ` \\widehat{${base}} `;
+
+    // افتراضياً نُبقي على الفتحة ولا نحولها إلى زاوية
+    return ` \\acute{${base}} `;
   });
 
   out = out.replace(/<m:m>([\s\S]*?)<\/m:m>/g, (_, matrixBody) => {

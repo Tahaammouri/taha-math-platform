@@ -103,6 +103,10 @@ function cleanLatexString(latex = "") {
   let s = decodeXmlEntities(latex)
     .replace(/\bbackslash\b/gi, " ")
     .replace(/\\textbackslash\b/gi, " ")
+    .replace(/⇒/g, " \\Rightarrow ")
+    .replace(/⇔/g, " \\Leftrightarrow ")
+    .replace(/∥/g, " \\parallel ")
+    .replace(/⊥/g, " \\perp ")
     .replace(/\s+/g, " ")
     .replace(/\{\s+/g, "{")
     .replace(/\s+\}/g, "}")
@@ -135,19 +139,40 @@ function mapDelimiterChar(chr = "") {
 function convertAccentToLatex(base, rawChr) {
   const accChr = decodeXmlEntities(rawChr || "").trim();
 
-  // رموز قبعة / قوس الزاوية
-  const angleChars = new Set(["^", "ˆ", "̂", "⌒", "⌢", "\u005E", "\u02C6", "\u0302", "\u2312", "\u2322"]);
+  // قبعة / قوس الزاوية (مثل N̂, M̂, Ĉ, Â, BAĈ, MAN̂)
+  const angleChars = new Set([
+    "^",
+    "ˆ",
+    "̂",
+    "⌒",
+    "⌢",
+    "\u005E",
+    "\u02C6",
+    "\u0302",
+    "\u2312",
+    "\u2322"
+  ]);
   if (angleChars.has(accChr)) {
     return ` \\widehat{${base}} `;
   }
 
-  // رموز الفتحة / الشرطة المائلة
-  const acuteChars = new Set(["´", "́", "′", "׳", "\u00B4", "\u0301", "\u2032", "\u02CA", "\u02B9"]);
+  // فتحة أو شرطة مائلة (مثل d́ في المستقيمين المتقاطعين)
+  const acuteChars = new Set([
+    "´",
+    "́",
+    "′",
+    "׳",
+    "\u00B4",
+    "\u0301",
+    "\u2032",
+    "\u02CA",
+    "\u02B9"
+  ]);
   if (acuteChars.has(accChr)) {
     return ` \\acute{${base}} `;
   }
 
-  // رموز الخط العلوي / المدّة / النقطة
+  // خط علوي / مدّة / نقطة
   if (accChr === "̄" || accChr === "¯" || accChr === "‾" || accChr === "\u0304" || accChr === "\u00AF") {
     return ` \\overline{${base}} `;
   }
@@ -158,7 +183,7 @@ function convertAccentToLatex(base, rawChr) {
     return ` \\dot{${base}} `;
   }
 
-  // إذا كان الرمز غير مذكور أو غير معروف: نبقيه كفتحة ولا نحوله إلى زاوية
+  // إذا كان الرمز غير محدد أو فارغاً: نبقيه كفتحة ولا نعامله كزاوية
   return ` \\acute{${base}} `;
 }
 
@@ -356,7 +381,7 @@ function repairRawLatexInHtmlString(htmlStr = "") {
   }
 
   const exprRegex =
-    /(\\?(?:frac|sqrt(?:\[[^\]]*\])?|left[a-zA-Z()\[\]{|.]*|right[a-zA-Z()\[\]{|.]*|sin|cos|tan|Rightarrow|Leftrightarrow|perp|parallel)\s*(?:\{[^{}]*\})+)/g;
+    /(\\?(?:frac|sqrt(?:\[[^\]]*\])?|widehat|acute|overline|tilde|dot|left[a-zA-Z()\[\]{|.]*|right[a-zA-Z()\[\]{|.]*|sin|cos|tan|Rightarrow|Leftrightarrow|perp|parallel)\s*(?:\{[^{}]*\})+)/g;
 
   for (const tn of textNodes) {
     const parentTag = tn.parentElement?.tagName || "";

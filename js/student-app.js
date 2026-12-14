@@ -32,177 +32,12 @@ const els = {
   lessonBookBadge: document.getElementById("lessonBookBadge"),
   lessonExplanation: document.getElementById("lessonExplanation"),
   lessonExamples: document.getElementById("lessonExamples"),
-  lessonExercises: document.getElementById("lessonExercises"),
   quizSection: document.getElementById("quizSection"),
   quizList: document.getElementById("quizList"),
   quizRunner: document.getElementById("quizRunner")
 };
 
 let currentLessons = [];
-
-function isSolutionStartText(txt = "") {
-  const clean = txt.replace(/\s+/g, " ").trim();
-  return /^(الحل\s*:|الحل\b|الجواب\s*:|الجواب\b|حل التمرين\s*:?|Solution\s*:?)/i.test(clean);
-}
-
-function isNewExerciseStartText(txt = "") {
-  const clean = txt.replace(/\s+/g, " ").trim();
-  return /^(تمرين\s*\d+|تدريب\s*\d+|مسألة\s*\d+|سؤال\s*\d+|Exercise\s*\d+)/i.test(clean);
-}
-
-function parseExercisesWithSolutions(exercisesHtml = "") {
-  const raw = (exercisesHtml || "").trim();
-  if (!raw) return [];
-
-  const temp = document.createElement("div");
-  temp.innerHTML = raw;
-
-  const blocks = [...temp.children];
-  const sourceNodes = blocks.length
-    ? blocks
-    : raw
-        .split(/\n{2,}/)
-        .map((chunk) => {
-          const p = document.createElement("p");
-          p.innerHTML = chunk.trim();
-          return p;
-        })
-        .filter((p) => p.textContent.trim());
-
-  const exercises = [];
-  let currentEx = null;
-  let inSolution = false;
-
-  function ensureExercise() {
-    if (!currentEx) {
-      currentEx = { questionHtml: "", solutionHtml: "" };
-      exercises.push(currentEx);
-      inSolution = false;
-    }
-  }
-
-  for (const node of sourceNodes) {
-    const text = (node.textContent || "").trim();
-    if (!text && !node.querySelector("img, svg, mjx-container, .math-eq-inline, .math-eq-inline-block")) {
-      continue;
-    }
-
-    if (isNewExerciseStartText(text) && currentEx && (currentEx.questionHtml || currentEx.solutionHtml)) {
-      currentEx = { questionHtml: "", solutionHtml: "" };
-      exercises.push(currentEx);
-      inSolution = false;
-    }
-
-    ensureExercise();
-
-    if (isSolutionStartText(text)) {
-      inSolution = true;
-    }
-
-    const outer = node.outerHTML || `<p>${node.innerHTML}</p>`;
-    if (inSolution) {
-      currentEx.solutionHtml += outer;
-    } else {
-      currentEx.questionHtml += outer;
-    }
-  }
-
-  return exercises.filter((ex) => ex.questionHtml.trim() || ex.solutionHtml.trim());
-}
-
-async function renderInteractiveExercises(exercisesHtml = "") {
-  if (!els.lessonExercises) return;
-  const exercises = parseExercisesWithSolutions(exercisesHtml);
-
-  if (!exercises.length) {
-    els.lessonExercises.innerHTML = "<p>لا توجد تمارين مضافة لهذا الدرس بعد.</p>";
-    return;
-  }
-
-  els.lessonExercises.innerHTML = `
-    <div class="exercises-toolbar">
-      <button type="button" id="toggleAllSolutionsBtn" class="btn btn-sm btn-accent">إظهار جميع الحلول</button>
-    </div>
-    ${exercises
-      .map((ex, idx) => {
-        const hasSolution = Boolean(ex.solutionHtml.trim());
-        const solContent = hasSolution
-          ? ex.solutionHtml
-          : `<p>لا يوجد حل منفصل مضاف لهذا التمرين، راجع الشرح أو الأمثلة المحلولة.</p>`;
-
-        return `
-          <div class="exercise-card" data-ex-index="${idx}">
-            <div class="exercise-question">
-              <span class="badge">تمرين ${idx + 1}</span>
-              <div class="exercise-question-body">${ex.questionHtml || "<p>تمرين</p>"}</div>
-            </div>
-            <button type="button" class="btn btn-sm toggle-solution-btn" data-target="sol_${idx}" aria-expanded="false">
-              إظهار الحل
-            </button>
-            <div id="sol_${idx}" class="exercise-solution hidden">
-              ${solContent}
-            </div>
-          </div>
-        `;
-      })
-      .join("")}
-  `;
-
-  const toggleBtns = [...els.lessonExercises.querySelectorAll(".toggle-solution-btn")];
-  const toggleAllBtn = document.getElementById("toggleAllSolutionsBtn");
-
-  function syncToggleAllLabel() {
-    if (!toggleAllBtn) return;
-    const allOpen = toggleBtns.length > 0 && toggleBtns.every((b) => b.dataset.open === "true");
-    toggleAllBtn.textContent = allOpen ? "إخفاء جميع الحلول" : "إظهار جميع الحلول";
-  }
-
-  for (const btn of toggleBtns) {
-    btn.addEventListener("click", async () => {
-      const targetId = btn.dataset.target;
-      const solBox = document.getElementById(targetId);
-      if (!solBox) return;
-
-      const isOpen = btn.dataset.open === "true";
-      if (isOpen) {
-        solBox.classList.add("hidden");
-        btn.dataset.open = "false";
-        btn.setAttribute("aria-expanded", "false");
-        btn.textContent = "إظهار الحل";
-      } else {
-        solBox.classList.remove("hidden");
-        btn.dataset.open = "true";
-        btn.setAttribute("aria-expanded", "true");
-        btn.textContent = "إخفاء الحل";
-        await renderMath(solBox);
-      }
-      syncToggleAllLabel();
-    });
-  }
-
-  toggleAllBtn?.addEventListener("click", async () => {
-    const shouldOpenAll = toggleAllBtn.textContent.includes("إظهار");
-    for (const btn of toggleBtns) {
-      const solBox = document.getElementById(btn.dataset.target);
-      if (!solBox) continue;
-      if (shouldOpenAll) {
-        solBox.classList.remove("hidden");
-        btn.dataset.open = "true";
-        btn.setAttribute("aria-expanded", "true");
-        btn.textContent = "إخفاء الحل";
-      } else {
-        solBox.classList.add("hidden");
-        btn.dataset.open = "false";
-        btn.setAttribute("aria-expanded", "false");
-        btn.textContent = "إظهار الحل";
-      }
-    }
-    if (shouldOpenAll) {
-      await renderMath(els.lessonExercises);
-    }
-    syncToggleAllLabel();
-  });
-}
 
 function ensureStudentBookSelector() {
   const bar = els.learningSection?.querySelector(".grid-3");
@@ -375,7 +210,6 @@ async function renderSelectedLesson() {
   els.lessonBookBadge.textContent = lesson.bookType || "جبر";
   els.lessonExplanation.innerHTML = lesson.explanationHtml || "<p>لا يوجد شرح مضاف بعد.</p>";
   els.lessonExamples.innerHTML = lesson.examplesHtml || "<p>لا توجد أمثلة محلولة مضافة بعد.</p>";
-  await renderInteractiveExercises(lesson.exercisesHtml || "");
   await renderMath(els.lessonViewer);
 
   const quizzes = await getLessonQuizzes(gradeId, unitId, lessonId);

@@ -17,6 +17,7 @@ function escapeHtml(str = "") {
 
 function normalizeArabicText(str = "") {
   return str
+    .replace(/[\u064B-\u065F\u0670\u0300-\u036F]/g, "")
     .replace(/[إأآا]/g, "ا")
     .replace(/ى/g, "ي")
     .replace(/ة/g, "ه")
@@ -132,6 +133,19 @@ function mapDelimiterChar(chr = "") {
 function convertOmmlNodeToLatex(ommlXml) {
   let out = ommlXml;
 
+  out = out.replace(/<m:acc>([\s\S]*?)<\/m:acc>/g, (_, accBody) => {
+    const chrMatch = accBody.match(/<m:chr\b[^>]*m:val="([^"]*)"/i);
+    const eMatch = accBody.match(/<m:e>([\s\S]*?)<\/m:e>/i);
+    const base = cleanLatexString(convertOmmlNodeToLatex(eMatch ? eMatch[1] : ""));
+    const accChr = decodeXmlEntities(chrMatch ? chrMatch[1] : "").trim();
+    if (!base) return "";
+    if (accChr === "̄" || accChr === "¯") return ` \\overline{${base}} `;
+    if (accChr === "̂" || accChr === "^") return ` \\hat{${base}} `;
+    if (accChr === "̃" || accChr === "~") return ` \\tilde{${base}} `;
+    if (accChr === "̇") return ` \\dot{${base}} `;
+    return ` \\acute{${base}} `;
+  });
+
   out = out.replace(/<m:m>([\s\S]*?)<\/m:m>/g, (_, matrixBody) => {
     const rows = [...matrixBody.matchAll(/<m:mr>([\s\S]*?)<\/m:mr>/g)];
     if (!rows.length) return "";
@@ -225,6 +239,7 @@ function buildOrderedParagraphHtml(pXml) {
 
   let hasMath = false;
   let hasStyledText = false;
+  let hasAnyContent = false;
   const parts = [];
 
   for (const match of tokens) {
@@ -238,6 +253,7 @@ function buildOrderedParagraphHtml(pXml) {
       const wrapped = wrapMathToken(latex, raw.startsWith("<m:oMathPara>"));
       if (wrapped) {
         hasMath = true;
+        hasAnyContent = true;
         parts.push(wrapped);
       }
     } else if (raw.startsWith("<w:r")) {
@@ -250,6 +266,7 @@ function buildOrderedParagraphHtml(pXml) {
       const hasBreak = /<w:br\b/.test(raw);
       const combined = texts + (hasTab ? " " : "") + (hasBreak ? "\n" : "");
       if (combined) {
+        hasAnyContent = true;
         const escaped = escapeHtml(combined).replace(/\n/g, "<br/>");
         if (styleAttr && combined.trim()) {
           hasStyledText = true;
@@ -261,7 +278,7 @@ function buildOrderedParagraphHtml(pXml) {
     }
   }
 
-  if (!hasMath && !hasStyledText) return null;
+  if (!hasAnyContent) return null;
 
   const plainText = parts
     .join("")
@@ -385,17 +402,23 @@ export async function convertDocxFileToHtml(file) {
 
     if (matchIdx !== -1) {
       usedIndices.add(matchIdx);
-      blockEl.innerHTML = `<span dir="rtl">${orderedDocxParagraphs[matchIdx].html}</span>`;
+      if (orderedDocxParagraphs[matchIdx].hasMath || orderedDocxParagraphs[matchIdx].hasStyledText) {
+        blockEl.innerHTML = `<span dir="rtl">${orderedDocxParagraphs[matchIdx].html}</span>`;
+      }
     }
   }
 
+  const existingNormAll = normalizeArabicText(container.textContent || "");
+
   orderedDocxParagraphs.forEach((item, idx) => {
-    if (!usedIndices.has(idx) && item.hasMath) {
-      const p = document.createElement("p");
-      p.setAttribute("dir", "rtl");
-      p.innerHTML = item.html;
-      container.appendChild(p);
+    if (usedIndices.has(idx)) return;
+    if (item.normText && existingNormAll.includes(item.normText) && !item.hasMath && !item.hasStyledText) {
+      return;
     }
+    const p = document.createElement("p");
+    p.setAttribute("dir", "rtl");
+    p.innerHTML = item.html;
+    container.appendChild(p);
   });
 
   const finalHtml = repairRawLatexInHtmlString(container.innerHTML);

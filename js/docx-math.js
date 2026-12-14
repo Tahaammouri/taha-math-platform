@@ -1,5 +1,7 @@
 function decodeXmlEntities(str = "") {
   return str
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&#([0-9]+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
@@ -130,6 +132,36 @@ function mapDelimiterChar(chr = "") {
   return clean;
 }
 
+function convertAccentToLatex(base, rawChr) {
+  const accChr = decodeXmlEntities(rawChr || "").trim();
+
+  // رموز قبعة / قوس الزاوية
+  const angleChars = new Set(["^", "ˆ", "̂", "⌒", "⌢", "\u005E", "\u02C6", "\u0302", "\u2312", "\u2322"]);
+  if (angleChars.has(accChr)) {
+    return ` \\widehat{${base}} `;
+  }
+
+  // رموز الفتحة / الشرطة المائلة
+  const acuteChars = new Set(["´", "́", "′", "׳", "\u00B4", "\u0301", "\u2032", "\u02CA", "\u02B9"]);
+  if (acuteChars.has(accChr)) {
+    return ` \\acute{${base}} `;
+  }
+
+  // رموز الخط العلوي / المدّة / النقطة
+  if (accChr === "̄" || accChr === "¯" || accChr === "‾" || accChr === "\u0304" || accChr === "\u00AF") {
+    return ` \\overline{${base}} `;
+  }
+  if (accChr === "̃" || accChr === "~" || accChr === "\u0303" || accChr === "\u02DC") {
+    return ` \\tilde{${base}} `;
+  }
+  if (accChr === "̇" || accChr === "\u0307") {
+    return ` \\dot{${base}} `;
+  }
+
+  // إذا كان الرمز غير مذكور أو غير معروف: نبقيه كفتحة ولا نحوله إلى زاوية
+  return ` \\acute{${base}} `;
+}
+
 function convertOmmlNodeToLatex(ommlXml) {
   let out = ommlXml;
 
@@ -137,37 +169,8 @@ function convertOmmlNodeToLatex(ommlXml) {
     const chrMatch = accBody.match(/<m:chr\b[^>]*m:val="([^"]*)"/i);
     const eMatch = accBody.match(/<m:e>([\s\S]*?)<\/m:e>/i);
     const base = cleanLatexString(convertOmmlNodeToLatex(eMatch ? eMatch[1] : ""));
-    const accChr = decodeXmlEntities(chrMatch ? chrMatch[1] : "").trim();
     if (!base) return "";
-
-    // فتحة أو شرطة مائلة
-    if (accChr === "´" || accChr === "́" || accChr === "′" || accChr === "׳" || accChr === "′") {
-      return ` \\acute{${base}} `;
-    }
-    // رمز زاوية / قبعة أو قوس زاوية
-    if (
-      accChr === "^" ||
-      accChr === "ˆ" ||
-      accChr === "̂" ||
-      accChr === "⌒" ||
-      accChr === "⌢" ||
-      accChr === "∠" ||
-      accChr === "∡"
-    ) {
-      return ` \\widehat{${base}} `;
-    }
-    if (accChr === "̄" || accChr === "¯" || accChr === "‾") {
-      return ` \\overline{${base}} `;
-    }
-    if (accChr === "̃" || accChr === "~") {
-      return ` \\tilde{${base}} `;
-    }
-    if (accChr === "̇") {
-      return ` \\dot{${base}} `;
-    }
-
-    // افتراضياً نُبقي على الفتحة ولا نحولها إلى زاوية
-    return ` \\acute{${base}} `;
+    return convertAccentToLatex(base, chrMatch ? chrMatch[1] : "");
   });
 
   out = out.replace(/<m:m>([\s\S]*?)<\/m:m>/g, (_, matrixBody) => {

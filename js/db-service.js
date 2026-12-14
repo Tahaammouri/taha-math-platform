@@ -77,6 +77,7 @@ export async function saveLesson(gradeId, unitId, lessonData, lessonId = null) {
     order: Number(lessonData.order) || 1,
     explanationHtml: lessonData.explanationHtml || "",
     examplesHtml: lessonData.examplesHtml || "",
+    exercisesHtml: lessonData.exercisesHtml || "",
     updatedAt: serverTimestamp()
   };
 

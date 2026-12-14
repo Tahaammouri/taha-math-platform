@@ -90,7 +90,7 @@
         </div>
 
         <div class="card">
-          <h3>محتوى الدرس (شرح الدرس + أمثلة محلولة + تمارين بزر إظهار الحل)</h3>
+          <h3>محتوى الدرس (شرح الدرس + أمثلة محلولة)</h3>
           <label for="docxFileInput">استيراد ملف Word (.docx) إلى شرح الدرس (اختياري)</label>
           <input type="file" id="docxFileInput" accept=".docx" />
 
@@ -102,12 +102,6 @@
 
           <label for="lessonExamplesInput">أمثلة محلولة</label>
           <textarea id="lessonExamplesInput"></textarea>
-
-          <label for="exercisesFileInput">رفع ملف تمارين (.docx أو .html أو .txt) — ضع الحل في سطر يبدأ بـ «الحل:» ليظهر بزر مستقل</label>
-          <input type="file" id="exercisesFileInput" accept=".docx,.html,.htm,.txt" />
-
-          <label for="lessonExercisesInput">تمارين الدرس وحلولها (يُفعّل زر «إظهار الحل» لكل تمرين تلقائياً)</label>
-          <textarea id="lessonExercisesInput" placeholder="مثال:&#10;تمرين 1: حل المعادلة 2x + 4 = 10&#10;الحل: 2x = 6 ومنه x = 3&#10;&#10;تمرين 2: احسب مساحة مثلث قاعدته 6 وارتفاعه 4&#10;الحل: المساحة = 0.5 × 6 × 4 = 12"></textarea>
 
           <button id="saveLessonBtn" class="btn btn-accent">حفظ الدرس</button>
           <button id="clearLessonFormBtn" class="btn btn-secondary">درس جديد فارغ</button>

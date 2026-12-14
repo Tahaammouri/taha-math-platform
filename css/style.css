@@ -183,6 +183,11 @@ textarea {
   direction: rtl;
 }
 
+.docx-styled-run {
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
 .exercises-toolbar {
   margin-bottom: 14px;
   display: flex;

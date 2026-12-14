@@ -44,6 +44,8 @@ const els = {
   lessonExplanationInput: document.getElementById("lessonExplanationInput"),
   examplesDocxFileInput: document.getElementById("examplesDocxFileInput"),
   lessonExamplesInput: document.getElementById("lessonExamplesInput"),
+  exercisesFileInput: document.getElementById("exercisesFileInput"),
+  lessonExercisesInput: document.getElementById("lessonExercisesInput"),
   saveLessonBtn: document.getElementById("saveLessonBtn"),
   clearLessonFormBtn: document.getElementById("clearLessonFormBtn"),
   lessonsList: document.getElementById("lessonsList"),
@@ -132,6 +134,33 @@ function getSelectedBookFilter() {
 function showStatus(msg, type = "info") {
   els.status.textContent = msg;
   els.status.className = `status-msg show ${type}`;
+}
+
+function escapeHtmlBasic(str = "") {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+async function parseExerciseUploadFile(file) {
+  const name = (file.name || "").toLowerCase();
+  if (name.endsWith(".docx")) {
+    return convertDocxFileToHtml(file);
+  }
+  const rawText = await file.text();
+  if (name.endsWith(".html") || name.endsWith(".htm")) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(rawText, "text/html");
+    return doc.body?.innerHTML?.trim() || rawText;
+  }
+  return rawText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => `<p>${escapeHtmlBasic(line)}</p>`)
+    .join("\n");
 }
 
 document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -318,6 +347,7 @@ function renderLessonsList() {
       els.lessonOrderInput.value = lesson.order || 1;
       els.lessonExplanationInput.value = lesson.explanationHtml || "";
       els.lessonExamplesInput.value = lesson.examplesHtml || "";
+      if (els.lessonExercisesInput) els.lessonExercisesInput.value = lesson.exercisesHtml || "";
       showStatus("تم تحميل الدرس للتعديل.");
     });
   });
@@ -392,6 +422,19 @@ els.examplesDocxFileInput?.addEventListener("change", async (e) => {
   }
 });
 
+els.exercisesFileInput?.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    showStatus("جاري استيراد ملف التمارين وتجهيز الحلول...");
+    const html = await parseExerciseUploadFile(file);
+    els.lessonExercisesInput.value = html;
+    showStatus("تم استيراد ملف التمارين بنجاح. عند الحفظ سيظهر زر «إظهار الحل» لكل تمرين في واجهة الطالب.");
+  } catch (err) {
+    showStatus(err.message || "تعذر قراءة ملف التمارين.", "error");
+  }
+});
+
 els.saveLessonBtn.addEventListener("click", async () => {
   const gradeId = els.admGrade.value;
   const unitId = els.admUnit.value;
@@ -411,7 +454,8 @@ els.saveLessonBtn.addEventListener("click", async () => {
         bookType: els.lessonBookInput.value,
         order: els.lessonOrderInput.value,
         explanationHtml: els.lessonExplanationInput.value,
-        examplesHtml: els.lessonExamplesInput.value
+        examplesHtml: els.lessonExamplesInput.value,
+        exercisesHtml: els.lessonExercisesInput?.value || ""
       },
       editingLessonId
     );
@@ -419,8 +463,10 @@ els.saveLessonBtn.addEventListener("click", async () => {
     els.lessonTitleInput.value = "";
     els.lessonExplanationInput.value = "";
     els.lessonExamplesInput.value = "";
+    if (els.lessonExercisesInput) els.lessonExercisesInput.value = "";
     els.docxFileInput.value = "";
     if (els.examplesDocxFileInput) els.examplesDocxFileInput.value = "";
+    if (els.exercisesFileInput) els.exercisesFileInput.value = "";
     await refreshLessons();
     els.admLesson.value = savedId;
     await refreshLessonBankAndQuizzes();
@@ -435,8 +481,10 @@ els.clearLessonFormBtn.addEventListener("click", () => {
   els.lessonTitleInput.value = "";
   els.lessonExplanationInput.value = "";
   els.lessonExamplesInput.value = "";
+  if (els.lessonExercisesInput) els.lessonExercisesInput.value = "";
   els.docxFileInput.value = "";
   if (els.examplesDocxFileInput) els.examplesDocxFileInput.value = "";
+  if (els.exercisesFileInput) els.exercisesFileInput.value = "";
 });
 
 async function refreshLessonBankAndQuizzes() {

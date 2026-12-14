@@ -26,6 +26,76 @@ function normalizeArabicText(str = "") {
     .toLowerCase();
 }
 
+function normalizeHexColor(val = "") {
+  const clean = String(val || "").replace(/^#/, "").trim();
+  if (!clean || clean.toLowerCase() === "auto" || clean.toLowerCase() === "none") {
+    return "";
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+    return `#${clean.toUpperCase()}`;
+  }
+  return "";
+}
+
+function mapWordHighlightColor(val = "") {
+  const key = String(val || "").trim().toLowerCase();
+  if (!key || key === "none" || key === "auto") return "";
+
+  const palette = {
+    yellow: "#FEF08A",
+    green: "#BBF7D0",
+    cyan: "#A5F3FC",
+    magenta: "#F5D0FE",
+    pink: "#FBCFE8",
+    blue: "#BFDBFE",
+    red: "#FECACA",
+    darkBlue: "#93C5FD",
+    darkCyan: "#67E8F9",
+    darkGreen: "#86EFAC",
+    darkMagenta: "#E879F9",
+    darkRed: "#FCA5A5",
+    darkYellow: "#FDE047",
+    darkGray: "#CBD5E1",
+    lightGray: "#E2E8F0",
+    black: "#1E293B",
+    white: "#FFFFFF"
+  };
+
+  if (palette[key]) return palette[key];
+  return normalizeHexColor(key);
+}
+
+function buildRunStyleAttr(rPrXml = "") {
+  const styles = [];
+
+  const colorMatch = rPrXml.match(/<w:color\b[^>]*w:val="([^"]*)"/i);
+  if (colorMatch) {
+    const hexColor = normalizeHexColor(colorMatch[1]);
+    if (hexColor) {
+      styles.push(`color:${hexColor}`);
+    }
+  }
+
+  const highlightMatch = rPrXml.match(/<w:highlight\b[^>]*w:val="([^"]*)"/i);
+  if (highlightMatch) {
+    const hlColor = mapWordHighlightColor(highlightMatch[1]);
+    if (hlColor) {
+      styles.push(`background-color:${hlColor};padding:1px 4px;border-radius:3px`);
+    }
+  } else {
+    const shdMatch = rPrXml.match(/<w:shd\b[^>]*w:fill="([^"]*)"/i);
+    if (shdMatch) {
+      const fillColor = normalizeHexColor(shdMatch[1]);
+      if (fillColor) {
+        styles.push(`background-color:${fillColor};padding:1px 4px;border-radius:3px`);
+      }
+    }
+  }
+
+  if (!styles.length) return "";
+  return ` style="${styles.join(";")}"`;
+}
+
 function cleanLatexString(latex = "") {
   let s = decodeXmlEntities(latex)
     .replace(/\bbackslash\b/gi, " ")
@@ -154,21 +224,13 @@ function buildOrderedParagraphHtml(pXml) {
   if (!tokens.length) return null;
 
   let hasMath = false;
-  let plainBuffer = "";
+  let hasStyledText = false;
   const parts = [];
-
-  function flushPlainBuffer() {
-    if (plainBuffer.length > 0) {
-      parts.push(escapeHtml(plainBuffer));
-      plainBuffer = "";
-    }
-  }
 
   for (const match of tokens) {
     const raw = match[0];
 
     if (raw.startsWith("<m:oMathPara>") || raw.startsWith("<m:oMath>")) {
-      flushPlainBuffer();
       const inner = raw
         .replace(/^<m:oMathPara>|<\/m:oMathPara>$/g, "")
         .replace(/^<m:oMath>|<\/m:oMath>$/g, "");
@@ -179,6 +241,8 @@ function buildOrderedParagraphHtml(pXml) {
         parts.push(wrapped);
       }
     } else if (raw.startsWith("<w:r")) {
+      const rPrMatch = raw.match(/<w:rPr\b[^>]*>([\s\S]*?)<\/w:rPr>/i);
+      const styleAttr = buildRunStyleAttr(rPrMatch ? rPrMatch[1] : "");
       const texts = [...raw.matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)]
         .map((t) => decodeXmlEntities(t[1]))
         .join("");
@@ -186,14 +250,18 @@ function buildOrderedParagraphHtml(pXml) {
       const hasBreak = /<w:br\b/.test(raw);
       const combined = texts + (hasTab ? " " : "") + (hasBreak ? "\n" : "");
       if (combined) {
-        plainBuffer += combined;
+        const escaped = escapeHtml(combined).replace(/\n/g, "<br/>");
+        if (styleAttr && combined.trim()) {
+          hasStyledText = true;
+          parts.push(`<span class="docx-styled-run"${styleAttr}>${escaped}</span>`);
+        } else {
+          parts.push(escaped);
+        }
       }
     }
   }
 
-  flushPlainBuffer();
-
-  if (!hasMath) return null;
+  if (!hasMath && !hasStyledText) return null;
 
   const plainText = parts
     .join("")
@@ -204,11 +272,13 @@ function buildOrderedParagraphHtml(pXml) {
   return {
     html: parts.join(""),
     plainText,
-    normText: normalizeArabicText(plainText)
+    normText: normalizeArabicText(plainText),
+    hasMath,
+    hasStyledText
   };
 }
 
-async function extractOrderedMathParagraphs(file) {
+async function extractOrderedDocxParagraphs(file) {
   if (typeof window.JSZip === "undefined") return [];
   const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
   const docXmlFile = zip.file("word/document.xml");
@@ -293,7 +363,7 @@ export async function convertDocxFileToHtml(file) {
   const container = document.createElement("div");
   container.innerHTML = result.value || "";
 
-  const orderedMathParagraphs = await extractOrderedMathParagraphs(file);
+  const orderedDocxParagraphs = await extractOrderedDocxParagraphs(file);
   const htmlBlocks = [...container.querySelectorAll("p, li, h1, h2, h3, h4, td, th")];
   const usedIndices = new Set();
 
@@ -301,7 +371,7 @@ export async function convertDocxFileToHtml(file) {
     const normBlock = normalizeArabicText(blockEl.textContent || "");
     if (!normBlock) continue;
 
-    const matchIdx = orderedMathParagraphs.findIndex((item, idx) => {
+    const matchIdx = orderedDocxParagraphs.findIndex((item, idx) => {
       if (usedIndices.has(idx) || !item.normText) return false;
       const wordsBlock = normBlock.split(" ").filter(Boolean);
       const wordsDoc = item.normText.split(" ").filter(Boolean);
@@ -315,12 +385,12 @@ export async function convertDocxFileToHtml(file) {
 
     if (matchIdx !== -1) {
       usedIndices.add(matchIdx);
-      blockEl.innerHTML = `<span dir="rtl">${orderedMathParagraphs[matchIdx].html}</span>`;
+      blockEl.innerHTML = `<span dir="rtl">${orderedDocxParagraphs[matchIdx].html}</span>`;
     }
   }
 
-  orderedMathParagraphs.forEach((item, idx) => {
-    if (!usedIndices.has(idx)) {
+  orderedDocxParagraphs.forEach((item, idx) => {
+    if (!usedIndices.has(idx) && item.hasMath) {
       const p = document.createElement("p");
       p.setAttribute("dir", "rtl");
       p.innerHTML = item.html;

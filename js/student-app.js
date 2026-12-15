@@ -3,8 +3,7 @@ import {
   getGrades,
   getUnits,
   getLessons,
-  getLessonQuestions,
-  getLessonQuizzes
+  getLessonQuestions
 } from "./db-service.js";
 import { renderMath } from "./docx-math.js";
 
@@ -31,9 +30,7 @@ const els = {
   lessonTitle: document.getElementById("lessonTitle"),
   lessonBookBadge: document.getElementById("lessonBookBadge"),
   lessonExplanation: document.getElementById("lessonExplanation"),
-  lessonExamples: document.getElementById("lessonExamples"),
   quizSection: document.getElementById("quizSection"),
-  quizList: document.getElementById("quizList"),
   quizRunner: document.getElementById("quizRunner")
 };
 
@@ -195,7 +192,6 @@ async function renderSelectedLesson() {
   const gradeId = els.gradeSelect.value;
   const unitId = els.unitSelect.value;
   const lessonId = els.lessonSelect.value;
-  els.quizRunner.classList.add("hidden");
   els.quizRunner.innerHTML = "";
 
   const lesson = currentLessons.find((l) => l.id === lessonId);
@@ -209,55 +205,26 @@ async function renderSelectedLesson() {
   els.lessonTitle.textContent = lesson.title;
   els.lessonBookBadge.textContent = lesson.bookType || "جبر";
   els.lessonExplanation.innerHTML = lesson.explanationHtml || "<p>لا يوجد شرح مضاف بعد.</p>";
-  els.lessonExamples.innerHTML = lesson.examplesHtml || "<p>لا توجد أمثلة محلولة مضافة بعد.</p>";
   await renderMath(els.lessonViewer);
 
-  const quizzes = await getLessonQuizzes(gradeId, unitId, lessonId);
-  els.quizSection.classList.remove("hidden");
-  els.quizList.innerHTML = quizzes.length
-    ? quizzes
-        .map(
-          (q) => `
-        <div class="list-item">
-          <div>
-            <strong>${q.title}</strong>
-            <div class="badge">عدد الأسئلة: ${q.questionCount}</div>
-          </div>
-          <button class="btn btn-sm start-quiz-btn" data-quiz-id="${q.id}">بدء الاختبار</button>
-        </div>`
-        )
-        .join("")
-    : "<p>لا توجد اختبارات منشورة لهذا الدرس بعد.</p>";
-
-  els.quizList.querySelectorAll(".start-quiz-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const quiz = quizzes.find((item) => item.id === btn.dataset.quizId);
-      if (quiz) await startQuiz(gradeId, unitId, lessonId, quiz);
-    });
-  });
-}
-
-async function startQuiz(gradeId, unitId, lessonId, quiz) {
-  const allQuestions = await getLessonQuestions(gradeId, unitId, lessonId);
-  const pool = quiz.questionIds?.length
-    ? allQuestions.filter((q) => quiz.questionIds.includes(q.id))
-    : allQuestions;
-
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
-  const selected = shuffled.slice(0, quiz.questionCount || shuffled.length);
-
-  if (!selected.length) {
-    els.quizRunner.classList.remove("hidden");
-    els.quizRunner.innerHTML = "<p>لا توجد أسئلة كافية في بنك أسئلة هذا الدرس.</p>";
+  const bankQuestions = await getLessonQuestions(gradeId, unitId, lessonId);
+  if (!bankQuestions.length) {
+    els.quizSection.classList.add("hidden");
     return;
   }
 
-  els.quizRunner.classList.remove("hidden");
+  els.quizSection.classList.remove("hidden");
+  await renderSelfTestFromBank(bankQuestions);
+}
+
+async function renderSelfTestFromBank(bankQuestions) {
+  const questions = [...bankQuestions].sort(() => Math.random() - 0.5);
+
   els.quizRunner.innerHTML =
-    selected
+    questions
       .map(
         (q, idx) => `
-      <div class="list-item" style="display:block">
+      <div class="list-item" id="q_card_${idx}" style="display:block">
         <p><strong>س${idx + 1}:</strong> ${q.questionText}</p>
         ${(q.options || [])
           .map(
@@ -268,22 +235,44 @@ async function startQuiz(gradeId, unitId, lessonId, quiz) {
           </label>`
           )
           .join("")}
+        <div id="q_feedback_${idx}" style="margin-top:6px;font-weight:600"></div>
       </div>`
       )
-      .join("") + `<button id="submitQuizBtn" class="btn btn-accent">تسليم الاختبار</button><div id="quizResult" style="margin-top:12px"></div>`;
+      .join("") +
+    `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+      <button id="submitQuizBtn" class="btn btn-accent">تصحيح الإجابات</button>
+      <button id="retryQuizBtn" class="btn btn-secondary">إعادة المحاولة بترتيب جديد</button>
+    </div>
+    <div id="quizResult" style="margin-top:12px"></div>`;
 
   await renderMath(els.quizRunner);
 
-  document.getElementById("submitQuizBtn").addEventListener("click", () => {
+  document.getElementById("submitQuizBtn").addEventListener("click", async () => {
     let score = 0;
-    selected.forEach((q, idx) => {
+    questions.forEach((q, idx) => {
       const chosen = els.quizRunner.querySelector(`input[name="q_${idx}"]:checked`)?.value;
-      if (chosen && chosen.trim() === (q.correctAnswer || "").trim()) {
+      const feedbackEl = document.getElementById(`q_feedback_${idx}`);
+      const correct = (q.correctAnswer || "").trim();
+
+      if (chosen && chosen.trim() === correct) {
         score++;
+        if (feedbackEl) {
+          feedbackEl.style.color = "#0d9488";
+          feedbackEl.textContent = "إجابة صحيحة ✓";
+        }
+      } else if (feedbackEl) {
+        feedbackEl.style.color = "#b91c1c";
+        feedbackEl.innerHTML = `إجابة غير صحيحة — الإجابة الصحيحة: ${correct}`;
       }
     });
-    document.getElementById("quizResult").innerHTML =
-      `<strong>نتيجتك: ${score} من ${selected.length}</strong>`;
+
+    const resultEl = document.getElementById("quizResult");
+    resultEl.innerHTML = `<strong>نتيجتك النهائية: ${score} من ${questions.length}</strong>`;
+    await renderMath(els.quizRunner);
+  });
+
+  document.getElementById("retryQuizBtn").addEventListener("click", async () => {
+    await renderSelfTestFromBank(bankQuestions);
   });
 }
 

@@ -139,7 +139,6 @@ function mapDelimiterChar(chr = "") {
 function convertAccentToLatex(base, rawChr) {
   const accChr = decodeXmlEntities(rawChr || "").trim();
 
-  // فتحة أو شرطة مائلة صريحة
   const acuteChars = new Set([
     "´",
     "́",
@@ -155,7 +154,6 @@ function convertAccentToLatex(base, rawChr) {
     return ` \\acute{${base}} `;
   }
 
-  // خط علوي / مدّة / نقطة
   if (accChr === "̄" || accChr === "¯" || accChr === "‾" || accChr === "\u0304" || accChr === "\u00AF") {
     return ` \\overline{${base}} `;
   }
@@ -166,7 +164,6 @@ function convertAccentToLatex(base, rawChr) {
     return ` \\dot{${base}} `;
   }
 
-  // رمز الزاوية (قبعة / ٨ / قوس زاوية) وكذلك القيمة الافتراضية في OMML عند غياب m:chr
   return ` \\widehat{${base}} `;
 }
 
@@ -429,8 +426,8 @@ export async function convertDocxFileToHtml(file) {
       const wordsDoc = item.normText.split(" ").filter(Boolean);
       const commonWords = wordsBlock.filter((w) => w.length >= 2 && wordsDoc.includes(w));
       return (
-        normBlock.includes(item.normText) ||
-        item.normText.includes(normBlock) ||
+        normBlock === item.normText ||
+        (normBlock.length >= 12 && item.normText.length >= 12 && (normBlock.includes(item.normText) || item.normText.includes(normBlock))) ||
         commonWords.length >= Math.min(3, Math.max(1, Math.min(wordsBlock.length, wordsDoc.length)))
       );
     });

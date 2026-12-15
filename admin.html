@@ -134,11 +134,19 @@
           </div>
 
           <div>
+            <h3>استيراد مجموعة تمارين من ملف Word (.docx)</h3>
+            <p>ضع كل تمرين مع خياراته وسطراً يبدأ بـ <strong>الإجابة:</strong> (أو ضع ✓ بجانب الخيار الصحيح)، وسيتم إضافتها إلى بنك الدرس تلقائياً.</p>
+            <label for="bankDocxFileInput">اختر ملف Word (.docx) للتمارين والاختيارات</label>
+            <input type="file" id="bankDocxFileInput" accept=".docx" />
+            <button id="importBankDocxBtn" type="button" class="btn btn-accent">استيراد التمارين إلى البنك</button>
+
+            <hr style="margin:18px 0;border:none;border-top:1px solid var(--border)" />
+
             <h3>توليد أسئلة عبر Gemini (ميزة اختيارية مستقلة)</h3>
             <p>يمكنك تجاهل هذا القسم تماماً والاعتماد على الإدخال اليدوي دون أي تأثير على المنصة.</p>
             <label for="geminiCountInput">عدد الأسئلة المطلوبة</label>
             <input type="number" id="geminiCountInput" value="5" min="1" max="15" />
-            <button id="generateGeminiBtn" class="btn btn-accent">توليد عبر Gemini</button>
+            <button id="generateGeminiBtn" class="btn btn-secondary">توليد عبر Gemini</button>
           </div>
         </div>
 

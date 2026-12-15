@@ -42,9 +42,8 @@
       <div class="tabs">
         <button class="tab-btn active" data-tab="lessonsTab">1. الدروس والمحتوى</button>
         <button class="tab-btn" data-tab="bankTab">2. بنك أسئلة الدرس</button>
-        <button class="tab-btn" data-tab="quizzesTab">3. اختبارات الدرس</button>
-        <button class="tab-btn" data-tab="usersTab">4. المستخدمون</button>
-        <button class="tab-btn" data-tab="settingsTab">5. الإعدادات وGemini</button>
+        <button class="tab-btn" data-tab="usersTab">3. المستخدمون</button>
+        <button class="tab-btn" data-tab="settingsTab">4. الإعدادات وGemini</button>
       </div>
 
       <!-- شريط اختيار الصف والوحدة والدرس المشترك -->
@@ -90,18 +89,12 @@
         </div>
 
         <div class="card">
-          <h3>محتوى الدرس (شرح الدرس + أمثلة محلولة)</h3>
+          <h3>محتوى الدرس</h3>
           <label for="docxFileInput">استيراد ملف Word (.docx) إلى شرح الدرس (اختياري)</label>
           <input type="file" id="docxFileInput" accept=".docx" />
 
           <label for="lessonExplanationInput">شرح الدرس (يدعم HTML ورموز MathJax)</label>
           <textarea id="lessonExplanationInput"></textarea>
-
-          <label for="examplesDocxFileInput">استيراد ملف Word (.docx) إلى أمثلة محلولة (اختياري)</label>
-          <input type="file" id="examplesDocxFileInput" accept=".docx" />
-
-          <label for="lessonExamplesInput">أمثلة محلولة</label>
-          <textarea id="lessonExamplesInput"></textarea>
 
           <button id="saveLessonBtn" class="btn btn-accent">حفظ الدرس</button>
           <button id="clearLessonFormBtn" class="btn btn-secondary">درس جديد فارغ</button>
@@ -135,7 +128,7 @@
 
           <div>
             <h3>استيراد مجموعة تمارين من ملف Word (.docx)</h3>
-            <p>ضع كل تمرين مع خياراته وسطراً يبدأ بـ <strong>الإجابة:</strong> (أو ضع ✓ بجانب الخيار الصحيح)، وسيتم إضافتها إلى بنك الدرس تلقائياً.</p>
+            <p>ضع كل تمرين مع خياراته وسطراً يبدأ بـ <strong>الإجابة:</strong> (أو ضع ✓ بجانب الخيار الصحيح)، وسيتم إضافتها إلى بنك الدرس ليختبر الطالب نفسه بها مباشرة.</p>
             <label for="bankDocxFileInput">اختر ملف Word (.docx) للتمارين والاختيارات</label>
             <input type="file" id="bankDocxFileInput" accept=".docx" />
             <button id="importBankDocxBtn" type="button" class="btn btn-accent">استيراد التمارين إلى البنك</button>
@@ -156,24 +149,7 @@
         </div>
       </div>
 
-      <!-- تبويب 3: اختبارات الدرس -->
-      <div id="quizzesTab" class="tab-panel hidden">
-        <div class="card">
-          <h3>إنشاء اختبار عشوائي من بنك أسئلة الدرس</h3>
-          <label for="quizTitleInput">عنوان الاختبار</label>
-          <input type="text" id="quizTitleInput" placeholder="مثال: اختبار قصير - مبرهنة تالس" />
-          <label for="quizCountInput">عدد الأسئلة العشوائية</label>
-          <input type="number" id="quizCountInput" value="5" min="1" />
-          <button id="createQuizBtn" class="btn btn-accent">إنشاء الاختبار</button>
-        </div>
-
-        <div class="card">
-          <h3>اختبارات الدرس الحالي</h3>
-          <div id="quizzesList"></div>
-        </div>
-      </div>
-
-      <!-- تبويب 4: المستخدمون -->
+      <!-- تبويب 3: المستخدمون -->
       <div id="usersTab" class="tab-panel hidden">
         <div class="card">
           <h3>إدارة حسابات الطلاب</h3>
@@ -181,7 +157,7 @@
         </div>
       </div>
 
-      <!-- تبويب 5: الإعدادات وGemini -->
+      <!-- تبويب 4: الإعدادات وGemini -->
       <div id="settingsTab" class="tab-panel hidden">
         <div class="card grid-2">
           <div>

@@ -139,24 +139,7 @@ function mapDelimiterChar(chr = "") {
 function convertAccentToLatex(base, rawChr) {
   const accChr = decodeXmlEntities(rawChr || "").trim();
 
-  // قبعة / قوس الزاوية (مثل N̂, M̂, Ĉ, Â, BAĈ, MAN̂)
-  const angleChars = new Set([
-    "^",
-    "ˆ",
-    "̂",
-    "⌒",
-    "⌢",
-    "\u005E",
-    "\u02C6",
-    "\u0302",
-    "\u2312",
-    "\u2322"
-  ]);
-  if (angleChars.has(accChr)) {
-    return ` \\widehat{${base}} `;
-  }
-
-  // فتحة أو شرطة مائلة (مثل d́ في المستقيمين المتقاطعين)
+  // فتحة أو شرطة مائلة صريحة
   const acuteChars = new Set([
     "´",
     "́",
@@ -183,8 +166,8 @@ function convertAccentToLatex(base, rawChr) {
     return ` \\dot{${base}} `;
   }
 
-  // إذا كان الرمز غير محدد أو فارغاً: نبقيه كفتحة ولا نعامله كزاوية
-  return ` \\acute{${base}} `;
+  // رمز الزاوية (قبعة / ٨ / قوس زاوية) وكذلك القيمة الافتراضية في OMML عند غياب m:chr
+  return ` \\widehat{${base}} `;
 }
 
 function convertOmmlNodeToLatex(ommlXml) {

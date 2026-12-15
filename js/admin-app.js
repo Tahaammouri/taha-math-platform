@@ -12,9 +12,6 @@ import {
   getLessonQuestions,
   addLessonQuestion,
   deleteLessonQuestion,
-  getLessonQuizzes,
-  createLessonQuiz,
-  deleteLessonQuiz,
   getAllUsers,
   setUserApproval,
   getSettings,
@@ -42,8 +39,6 @@ const els = {
   lessonOrderInput: document.getElementById("lessonOrderInput"),
   docxFileInput: document.getElementById("docxFileInput"),
   lessonExplanationInput: document.getElementById("lessonExplanationInput"),
-  examplesDocxFileInput: document.getElementById("examplesDocxFileInput"),
-  lessonExamplesInput: document.getElementById("lessonExamplesInput"),
   saveLessonBtn: document.getElementById("saveLessonBtn"),
   clearLessonFormBtn: document.getElementById("clearLessonFormBtn"),
   lessonsList: document.getElementById("lessonsList"),
@@ -52,13 +47,11 @@ const els = {
   qCorrectInput: document.getElementById("qCorrectInput"),
   qDifficultyInput: document.getElementById("qDifficultyInput"),
   addQuestionBtn: document.getElementById("addQuestionBtn"),
+  bankDocxFileInput: document.getElementById("bankDocxFileInput"),
+  importBankDocxBtn: document.getElementById("importBankDocxBtn"),
   geminiCountInput: document.getElementById("geminiCountInput"),
   generateGeminiBtn: document.getElementById("generateGeminiBtn"),
   questionsList: document.getElementById("questionsList"),
-  quizTitleInput: document.getElementById("quizTitleInput"),
-  quizCountInput: document.getElementById("quizCountInput"),
-  createQuizBtn: document.getElementById("createQuizBtn"),
-  quizzesList: document.getElementById("quizzesList"),
   usersList: document.getElementById("usersList"),
   siteTitleInput: document.getElementById("siteTitleInput"),
   saveSettingsBtn: document.getElementById("saveSettingsBtn"),
@@ -132,6 +125,114 @@ function getSelectedBookFilter() {
 function showStatus(msg, type = "info") {
   els.status.textContent = msg;
   els.status.className = `status-msg show ${type}`;
+}
+
+function isQuestionStartLine(line = "") {
+  return /^(تمرين\s*\d+|سؤال\s*\d+|مسألة\s*\d+|تدريب\s*\d+|\d+\s*[\)\.\:\-]|[\u2460-\u2473])/i.test(
+    line.trim()
+  );
+}
+
+function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوسط") {
+  const temp = document.createElement("div");
+  temp.innerHTML = htmlStr || "";
+
+  const blocks = [...temp.querySelectorAll("p, li, div")].filter((el) => {
+    const childrenBlocks = el.querySelectorAll("p, li, div");
+    return childrenBlocks.length === 0 && (el.textContent || "").trim().length > 0;
+  });
+
+  const rawItems = blocks.length
+    ? blocks.map((b) => ({
+        html: b.innerHTML.trim(),
+        text: (b.textContent || "").trim()
+      }))
+    : (temp.textContent || "")
+        .split(/\r?\n/)
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .map((t) => ({ html: t, text: t }));
+
+  const parsedQuestions = [];
+  let current = null;
+
+  function pushCurrent() {
+    if (!current || !current.questionText) return;
+    const cleanOptions = current.options.filter(Boolean);
+    let correct = (current.explicitCorrect || "").trim();
+
+    if (!correct && cleanOptions.length) {
+      const marked = cleanOptions.find((o) => /[✓✔\*]$/.test(o) || /^[✓✔\*]/.test(o));
+      correct = marked ? marked.replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "").trim() : cleanOptions[0];
+    }
+
+    const normalizedOptions = cleanOptions.map((o) =>
+      o.replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "").trim()
+    );
+
+    parsedQuestions.push({
+      questionText: current.questionText,
+      type: "mcq",
+      options: normalizedOptions,
+      correctAnswer: correct || normalizedOptions[0] || "",
+      difficulty: current.difficulty || defaultDifficulty,
+      source: "docx_bank"
+    });
+  }
+
+  for (const item of rawItems) {
+    const line = item.text;
+    const htmlLine = item.html;
+
+    const answerMatch = line.match(/^(?:الإجابة\s*(?:الصحيحة)?|الجواب\s*(?:الصحيح)?|الحل|الصح)\s*[:：\-]\s*(.+)$/i);
+    if (answerMatch) {
+      if (!current) {
+        current = {
+          questionText: "",
+          options: [],
+          explicitCorrect: "",
+          difficulty: defaultDifficulty
+        };
+      }
+      current.explicitCorrect = answerMatch[1]
+        .replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "")
+        .trim();
+      continue;
+    }
+
+    if (isQuestionStartLine(line)) {
+      pushCurrent();
+      current = {
+        questionText: htmlLine,
+        options: [],
+        explicitCorrect: "",
+        difficulty: defaultDifficulty
+      };
+      continue;
+    }
+
+    if (!current) {
+      current = {
+        questionText: htmlLine,
+        options: [],
+        explicitCorrect: "",
+        difficulty: defaultDifficulty
+      };
+      continue;
+    }
+
+    const optionPrefixMatch = line.match(/^(?:[أابجدهـ]|option)\s*[\)\.\:\-]\s*(.+)$/i);
+    if (optionPrefixMatch) {
+      current.options.push(optionPrefixMatch[1].trim());
+    } else if (!current.questionText) {
+      current.questionText = htmlLine;
+    } else {
+      current.options.push(line);
+    }
+  }
+
+  pushCurrent();
+  return parsedQuestions;
 }
 
 document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -282,7 +383,7 @@ async function refreshLessons() {
     : `<option value="">اختر أو أضف درساً</option>`;
 
   renderLessonsList();
-  await refreshLessonBankAndQuizzes();
+  await refreshLessonBank();
 }
 
 function renderLessonsList() {
@@ -317,7 +418,6 @@ function renderLessonsList() {
       els.lessonBookInput.value = lesson.bookType || "جبر";
       els.lessonOrderInput.value = lesson.order || 1;
       els.lessonExplanationInput.value = lesson.explanationHtml || "";
-      els.lessonExamplesInput.value = lesson.examplesHtml || "";
       showStatus("تم تحميل الدرس للتعديل.");
     });
   });
@@ -379,19 +479,6 @@ els.docxFileInput.addEventListener("change", async (e) => {
   }
 });
 
-els.examplesDocxFileInput?.addEventListener("change", async (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  try {
-    showStatus("جاري استيراد التمارين والأمثلة المحلولة من ملف Word...");
-    const html = await convertDocxFileToHtml(file);
-    els.lessonExamplesInput.value = html;
-    showStatus("تم استيراد ملف التمارين المحلولة إلى حقل الأمثلة المحلولة.");
-  } catch (err) {
-    showStatus(err.message || "تعذر قراءة ملف التمارين المحلولة.", "error");
-  }
-});
-
 els.saveLessonBtn.addEventListener("click", async () => {
   const gradeId = els.admGrade.value;
   const unitId = els.admUnit.value;
@@ -411,19 +498,17 @@ els.saveLessonBtn.addEventListener("click", async () => {
         bookType: els.lessonBookInput.value,
         order: els.lessonOrderInput.value,
         explanationHtml: els.lessonExplanationInput.value,
-        examplesHtml: els.lessonExamplesInput.value
+        examplesHtml: ""
       },
       editingLessonId
     );
     editingLessonId = null;
     els.lessonTitleInput.value = "";
     els.lessonExplanationInput.value = "";
-    els.lessonExamplesInput.value = "";
     els.docxFileInput.value = "";
-    if (els.examplesDocxFileInput) els.examplesDocxFileInput.value = "";
     await refreshLessons();
     els.admLesson.value = savedId;
-    await refreshLessonBankAndQuizzes();
+    await refreshLessonBank();
     showStatus("تم حفظ الدرس بنجاح.");
   } catch (err) {
     showStatus("حدث خطأ أثناء حفظ الدرس.", "error");
@@ -434,19 +519,16 @@ els.clearLessonFormBtn.addEventListener("click", () => {
   editingLessonId = null;
   els.lessonTitleInput.value = "";
   els.lessonExplanationInput.value = "";
-  els.lessonExamplesInput.value = "";
   els.docxFileInput.value = "";
-  if (els.examplesDocxFileInput) els.examplesDocxFileInput.value = "";
 });
 
-async function refreshLessonBankAndQuizzes() {
+async function refreshLessonBank() {
   const gradeId = els.admGrade.value;
   const unitId = els.admUnit.value;
   const lessonId = els.admLesson.value;
 
   if (!gradeId || !unitId || !lessonId) {
     els.questionsList.innerHTML = "<p>اختر درساً لعرض بنك الأسئلة الخاص به.</p>";
-    els.quizzesList.innerHTML = "<p>اختر درساً لعرض الاختبارات الخاصة به.</p>";
     return;
   }
 
@@ -473,32 +555,8 @@ async function refreshLessonBankAndQuizzes() {
   els.questionsList.querySelectorAll(".del-q-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
       await deleteLessonQuestion(gradeId, unitId, lessonId, btn.dataset.id);
-      await refreshLessonBankAndQuizzes();
+      await refreshLessonBank();
       showStatus("تم حذف السؤال من بنك الدرس.");
-    });
-  });
-
-  const quizzes = await getLessonQuizzes(gradeId, unitId, lessonId);
-  els.quizzesList.innerHTML = quizzes.length
-    ? quizzes
-        .map(
-          (qz) => `
-        <div class="list-item">
-          <div>
-            <strong>${qz.title}</strong>
-            <span class="badge">عدد الأسئلة: ${qz.questionCount}</span>
-          </div>
-          <button class="btn btn-sm btn-danger del-qz-btn" data-id="${qz.id}">حذف</button>
-        </div>`
-        )
-        .join("")
-    : "<p>لا توجد اختبارات لهذا الدرس بعد.</p>";
-
-  els.quizzesList.querySelectorAll(".del-qz-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      await deleteLessonQuiz(gradeId, unitId, lessonId, btn.dataset.id);
-      await refreshLessonBankAndQuizzes();
-      showStatus("تم حذف الاختبار.");
     });
   });
 }
@@ -531,8 +589,45 @@ els.addQuestionBtn.addEventListener("click", async () => {
   els.qTextInput.value = "";
   els.qOptionsInput.value = "";
   els.qCorrectInput.value = "";
-  await refreshLessonBankAndQuizzes();
+  await refreshLessonBank();
   showStatus("تم حفظ السؤال في بنك أسئلة الدرس.");
+});
+
+els.importBankDocxBtn?.addEventListener("click", async () => {
+  const gradeId = els.admGrade.value;
+  const unitId = els.admUnit.value;
+  const lessonId = els.admLesson.value;
+  const file = els.bankDocxFileInput?.files?.[0];
+
+  if (!gradeId || !unitId || !lessonId) {
+    showStatus("اختر الصف والوحدة والدرس أولاً.", "error");
+    return;
+  }
+  if (!file) {
+    showStatus("اختر ملف Word (.docx) يحتوي على التمارين أولاً.", "error");
+    return;
+  }
+
+  try {
+    showStatus("جاري قراءة ملف Word واستخراج التمارين وخياراتها...", "info");
+    const html = await convertDocxFileToHtml(file);
+    const parsedQuestions = parseQuestionsFromDocxHtml(html, els.qDifficultyInput.value);
+
+    if (!parsedQuestions.length) {
+      showStatus("لم يتم العثور على تمارين واضحة داخل الملف.", "error");
+      return;
+    }
+
+    for (const q of parsedQuestions) {
+      await addLessonQuestion(gradeId, unitId, lessonId, q);
+    }
+
+    els.bankDocxFileInput.value = "";
+    await refreshLessonBank();
+    showStatus(`تم استيراد ${parsedQuestions.length} تمارين إلى بنك أسئلة الدرس بنجاح.`);
+  } catch (err) {
+    showStatus(err?.message || "تعذر استيراد التمارين من ملف Word.", "error");
+  }
 });
 
 els.generateGeminiBtn.addEventListener("click", async () => {
@@ -560,41 +655,11 @@ els.generateGeminiBtn.addEventListener("click", async () => {
       await addLessonQuestion(gradeId, unitId, lessonId, q);
     }
 
-    await refreshLessonBankAndQuizzes();
+    await refreshLessonBank();
     showStatus(`تمت إضافة ${generated.length} أسئلة إلى بنك الدرس.`);
   } catch (err) {
     showStatus(err.message, "error");
   }
-});
-
-els.createQuizBtn.addEventListener("click", async () => {
-  const gradeId = els.admGrade.value;
-  const unitId = els.admUnit.value;
-  const lessonId = els.admLesson.value;
-  const title = els.quizTitleInput.value.trim();
-  const questionCount = Number(els.quizCountInput.value) || 5;
-
-  if (!lessonId || !title) {
-    showStatus("اختر الدرس وأدخل عنوان الاختبار.", "error");
-    return;
-  }
-
-  const bank = await getLessonQuestions(gradeId, unitId, lessonId);
-  if (!bank.length) {
-    showStatus("أضف أسئلة إلى بنك الدرس أولاً قبل إنشاء الاختبار.", "error");
-    return;
-  }
-
-  const shuffledIds = [...bank].sort(() => Math.random() - 0.5).map((q) => q.id);
-  await createLessonQuiz(gradeId, unitId, lessonId, {
-    title,
-    questionCount: Math.min(questionCount, shuffledIds.length),
-    questionIds: shuffledIds
-  });
-
-  els.quizTitleInput.value = "";
-  await refreshLessonBankAndQuizzes();
-  showStatus("تم إنشاء الاختبار العشوائي للدرس بنجاح.");
 });
 
 async function loadUsersSection() {
@@ -652,4 +717,4 @@ els.saveGeminiKeyBtn.addEventListener("click", () => {
 
 els.admGrade.addEventListener("change", refreshUnits);
 els.admUnit.addEventListener("change", refreshLessons);
-els.admLesson.addEventListener("change", refreshLessonBankAndQuizzes);
+els.admLesson.addEventListener("change", refreshLessonBank);

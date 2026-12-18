@@ -684,35 +684,55 @@ function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوس�
   const temp = document.createElement("div");
   temp.innerHTML = htmlStr || "";
 
-  const blocks = [...temp.querySelectorAll("p, li, div")].filter(
-    (el) => el.querySelectorAll("p, li, div").length === 0 && (el.textContent || "").trim().length > 0
-  );
+  const blocks = [...temp.querySelectorAll("p, li, div, figure")].filter((el) => {
+    const hasChildBlock = el.querySelector("p, li, div, figure");
+    const hasContent = (el.textContent || "").trim().length > 0 || Boolean(el.querySelector("img"));
+    return !hasChildBlock && hasContent;
+  });
 
-  const rawItems = blocks.length
-    ? blocks.map((b) => ({ html: b.innerHTML.trim(), text: (b.textContent || "").trim() }))
-    : (temp.textContent || "")
-        .split(/\r?\n/)
-        .map((t) => t.trim())
-        .filter(Boolean)
-        .map((t) => ({ html: t, text: t }));
+  const rawItems = blocks.map((b) => {
+    const imgs = [...b.querySelectorAll("img")]
+      .map((img) => img.getAttribute("src") || "")
+      .filter(Boolean);
+    const clone = b.cloneNode(true);
+    clone.querySelectorAll("img").forEach((img) => img.remove());
+    return {
+      html: clone.innerHTML.trim(),
+      text: (clone.textContent || "").trim(),
+      imgs
+    };
+  });
 
   const parsed = [];
   let current = null;
 
+  function stripOptionPrefix(str = "") {
+    return str.replace(/^(?:[أابجدهـ]|option)\s*[\)\.\:\-]\s*/i, "").trim();
+  }
+
   function pushCurrent() {
-    if (!current || !current.questionText) return;
+    if (!current || (!current.questionText && !current.imageUrl)) return;
     const cleanOpts = current.options.filter(Boolean);
     let correct = (current.explicitCorrect || "").trim();
+
     if (!correct && cleanOpts.length) {
       const marked = cleanOpts.find((o) => /[✓✔\*]$/.test(o) || /^[✓✔\*]/.test(o));
       correct = marked ? marked.replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "").trim() : cleanOpts[0];
     }
+
+    const normalizedOpts = cleanOpts.map((o) =>
+      o.replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "").trim()
+    );
+    const finalText = current.extraHtmlParts.length
+      ? `${current.questionText}<div style="margin-top:6px">${current.extraHtmlParts.join("<br/>")}</div>`
+      : current.questionText;
+
     parsed.push({
-      questionText: current.questionText,
-      imageUrl: "",
+      questionText: finalText,
+      imageUrl: current.imageUrl || "",
       type: "mcq",
-      options: cleanOpts.map((o) => o.replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "").trim()),
-      correctAnswer: correct || cleanOpts[0] || "",
+      options: normalizedOpts,
+      correctAnswer: correct || normalizedOpts[0] || "",
       difficulty: defaultDifficulty,
       source: "docx_bank"
     });
@@ -720,23 +740,70 @@ function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوس�
 
   for (const item of rawItems) {
     const line = item.text;
-    const ansMatch = line.match(/^(?:الإجابة\s*(?:الصحيحة)?|الجواب\s*(?:الصحيح)?|الحل|الصح)\s*[:：\-]\s*(.+)$/i);
+    const htmlLine = item.html;
+
+    if (item.imgs.length && current) {
+      if (!current.imageUrl) {
+        current.imageUrl = item.imgs[0];
+      }
+      if (item.imgs.length > 1) {
+        item.imgs.slice(1).forEach((src) => {
+          current.extraHtmlParts.push(
+            `<img src="${escapeHtml(src)}" alt="" style="max-width:260px;border-radius:6px" />`
+          );
+        });
+      }
+      if (!line) continue;
+    }
+
+    const ansMatch = line.match(
+      /^(?:الإجابة\s*(?:الصحيحة)?|الجواب\s*(?:الصحيح)?|الحل|الصح)\s*[:：\-]\s*(.+)$/i
+    );
     if (ansMatch) {
-      if (!current) current = { questionText: "", options: [], explicitCorrect: "" };
-      current.explicitCorrect = ansMatch[1].replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "").trim();
+      if (!current) {
+        current = { questionText: "", options: [], extraHtmlParts: [], imageUrl: "", explicitCorrect: "" };
+      }
+      current.explicitCorrect = stripOptionPrefix(ansMatch[1])
+        .replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "")
+        .trim();
       continue;
     }
+
     if (isQuestionStartLine(line)) {
       pushCurrent();
-      current = { questionText: item.html, options: [], explicitCorrect: "" };
+      current = {
+        questionText: htmlLine,
+        options: [],
+        extraHtmlParts: [],
+        imageUrl: item.imgs[0] || "",
+        explicitCorrect: ""
+      };
       continue;
     }
-    if (!current) current = { questionText: item.html, options: [], explicitCorrect: "" };
-    const optMatch = line.match(/^(?:[أابجدهـ]|option)\s*[\)\.\:\-]\s*(.+)$/i);
-    if (optMatch) current.options.push(optMatch[1].trim());
-    else if (!current.questionText) current.questionText = item.html;
-    else current.options.push(line);
+
+    if (!current) {
+      current = {
+        questionText: htmlLine,
+        options: [],
+        extraHtmlParts: [],
+        imageUrl: item.imgs[0] || "",
+        explicitCorrect: ""
+      };
+      continue;
+    }
+
+    const isOption = /^(?:[أابجدهـ]|option)\s*[\)\.\:\-]/i.test(line);
+    if (isOption) {
+      current.options.push(stripOptionPrefix(line));
+    } else if (!current.questionText) {
+      current.questionText = htmlLine;
+    } else if (current.options.length === 0) {
+      current.questionText = `${current.questionText}<br/>${htmlLine}`;
+    } else {
+      current.extraHtmlParts.push(htmlLine);
+    }
   }
+
   pushCurrent();
   return parsed;
 }
@@ -753,19 +820,36 @@ els.importBankDocxBtn?.addEventListener("click", async () => {
   }
 
   try {
-    showStatus("جاري استيراد التمارين من ملف Word...", "info");
+    showStatus("جاري استيراد التمارين والصور والرموز من ملف Word...", "info");
     const html = await convertDocxFileToHtml(file);
     const parsed = parseQuestionsFromDocxHtml(html, els.qDifficultyInput?.value || "متوسط");
     if (!parsed.length) {
       showStatus("لم يتم العثور على تمارين واضحة داخل الملف.", "error");
       return;
     }
+
+    let savedCount = 0;
+    let skippedCount = 0;
     for (const q of parsed) {
-      await addLessonQuestion(gradeId, unitId, lessonId, q);
+      try {
+        await addLessonQuestion(gradeId, unitId, lessonId, q);
+        savedCount++;
+      } catch (docErr) {
+        skippedCount++;
+        console.warn("تعذر حفظ سؤال (قد يكون حجم الصورة كبيراً في Firestore):", docErr);
+      }
     }
+
     els.bankDocxFileInput.value = "";
     await refreshLessonBank();
-    showStatus(`تم استيراد ${parsed.length} تمارين إلى بنك الدرس بنجاح.`);
+    if (skippedCount > 0) {
+      showStatus(
+        `تم استيراد ${savedCount} تمارين، وتخطي ${skippedCount} بسبب حجم الصور في Firestore.`,
+        "info"
+      );
+    } else {
+      showStatus(`تم استيراد ${savedCount} تمارين إلى بنك الدرس بنجاح.`);
+    }
   } catch (err) {
     showStatus(err?.message || "تعذر استيراد التمارين.", "error");
   }

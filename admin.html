@@ -40,49 +40,58 @@
     <!-- محتوى لوحة الإدارة بعد التحقق من الصلاحية -->
     <section id="adminPanel" class="hidden">
       <div class="tabs">
-        <button class="tab-btn active" data-tab="lessonsTab">1. الدروس والمحتوى</button>
+        <button class="tab-btn active" data-tab="lessonsTab">1. الكتب والوحدات والدروس</button>
         <button class="tab-btn" data-tab="bankTab">2. بنك أسئلة الدرس</button>
         <button class="tab-btn" data-tab="usersTab">3. المستخدمون</button>
         <button class="tab-btn" data-tab="settingsTab">4. الإعدادات وGemini</button>
       </div>
 
-      <!-- شريط اختيار الصف والوحدة والدرس المشترك -->
-      <div id="curriculumBar" class="card grid-3">
+      <!-- شريط اختيار الصف والكتاب والوحدة والدرس المشترك -->
+      <div id="curriculumBar" class="card grid-4">
         <div>
-          <label for="admGrade">الصف</label>
+          <label for="admGrade">1. الصف</label>
           <select id="admGrade"></select>
         </div>
         <div>
-          <label for="admUnit">الوحدة</label>
+          <label for="admBook">2. الكتاب</label>
+          <select id="admBook"></select>
+        </div>
+        <div>
+          <label for="admUnit">3. الوحدة</label>
           <select id="admUnit"></select>
         </div>
         <div>
-          <label for="admLesson">الدرس</label>
+          <label for="admLesson">4. الدرس</label>
           <select id="admLesson"></select>
         </div>
       </div>
 
-      <!-- تبويب 1: الدروس والمحتوى -->
+      <!-- تبويب 1: الكتب والوحدات والدروس -->
       <div id="lessonsTab" class="tab-panel">
-        <div class="card grid-2">
+        <div class="card grid-3">
           <div>
-            <h3>إضافة وحدة جديدة</h3>
+            <h3>إضافة / تعديل كتاب للصف</h3>
+            <label for="newBookTitle">اسم الكتاب</label>
+            <input type="text" id="newBookTitle" placeholder="مثال: الرياضيات (جبر وهندسة)" />
+            <label for="newBookOrder">الترتيب</label>
+            <input type="number" id="newBookOrder" value="1" min="1" />
+            <button id="addBookBtn" type="button" class="btn">إضافة كتاب</button>
+            <button id="cancelBookEditBtn" type="button" class="btn btn-secondary btn-sm hidden">إلغاء</button>
+          </div>
+
+          <div>
+            <h3>إضافة / تعديل وحدة للكتاب</h3>
             <label for="newUnitTitle">اسم الوحدة</label>
             <input type="text" id="newUnitTitle" placeholder="مثال: الوحدة الأولى - الأشعة" />
             <label for="newUnitOrder">الترتيب</label>
             <input type="number" id="newUnitOrder" value="1" min="1" />
-            <button id="addUnitBtn" class="btn">إضافة وحدة</button>
+            <button id="addUnitBtn" type="button" class="btn">إضافة وحدة</button>
           </div>
 
           <div>
             <h3>إضافة / تعديل درس</h3>
             <label for="lessonTitleInput">عنوان الدرس</label>
             <input type="text" id="lessonTitleInput" placeholder="مثال: الدرس الأول - مبرهنة تالس" />
-            <label for="lessonBookInput">الكتاب</label>
-            <select id="lessonBookInput">
-              <option value="جبر">جبر</option>
-              <option value="هندسة">هندسة</option>
-            </select>
             <label for="lessonOrderInput">ترتيب الدرس</label>
             <input type="number" id="lessonOrderInput" value="1" min="1" />
           </div>
@@ -96,8 +105,18 @@
           <label for="lessonExplanationInput">شرح الدرس (يدعم HTML ورموز MathJax)</label>
           <textarea id="lessonExplanationInput"></textarea>
 
-          <button id="saveLessonBtn" class="btn btn-accent">حفظ الدرس</button>
-          <button id="clearLessonFormBtn" class="btn btn-secondary">درس جديد فارغ</button>
+          <button id="saveLessonBtn" type="button" class="btn btn-accent">حفظ الدرس</button>
+          <button id="clearLessonFormBtn" type="button" class="btn btn-secondary">درس جديد فارغ</button>
+        </div>
+
+        <div class="card">
+          <h3>كتب الصف الحالي</h3>
+          <div id="booksList"></div>
+        </div>
+
+        <div class="card">
+          <h3>وحدات الكتاب الحالي</h3>
+          <div id="unitsList"></div>
         </div>
 
         <div class="card">
@@ -110,9 +129,11 @@
       <div id="bankTab" class="tab-panel hidden">
         <div class="card grid-2">
           <div>
-            <h3>إضافة سؤال يدوي للدرس المحدد</h3>
-            <label for="qTextInput">نص السؤال</label>
+            <h3 id="qFormHeading">إضافة سؤال للدرس المحدد</h3>
+            <label for="qTextInput">نص السؤال (يدعم MathJax وHTML)</label>
             <textarea id="qTextInput"></textarea>
+            <label for="qImageUrlInput">رابط صورة السؤال (اختياري)</label>
+            <input type="text" id="qImageUrlInput" placeholder="https://..." />
             <label for="qOptionsInput">الخيارات (كل خيار في سطر مستقل)</label>
             <textarea id="qOptionsInput" placeholder="الخيار الأول&#10;الخيار الثاني&#10;الخيار الثالث&#10;الخيار الرابع"></textarea>
             <label for="qCorrectInput">الإجابة الصحيحة (مطابقة لأحد الخيارات)</label>
@@ -123,23 +144,27 @@
               <option value="متوسط" selected>متوسط</option>
               <option value="صعب">صعب</option>
             </select>
-            <button id="addQuestionBtn" class="btn">حفظ السؤال في بنك الدرس</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="addQuestionBtn" type="button" class="btn">حفظ السؤال في بنك الدرس</button>
+              <button id="previewQuestionBtn" type="button" class="btn btn-accent">معاينة السؤال</button>
+              <button id="cancelEditQuestionBtn" type="button" class="btn btn-secondary hidden">إلغاء التعديل</button>
+            </div>
+            <div id="questionPreviewBox" class="lesson-content hidden" style="margin-top:12px"></div>
           </div>
 
           <div>
             <h3>استيراد مجموعة تمارين من ملف Word (.docx)</h3>
-            <p>ضع كل تمرين مع خياراته وسطراً يبدأ بـ <strong>الإجابة:</strong> (أو ضع ✓ بجانب الخيار الصحيح)، وسيتم إضافتها إلى بنك الدرس ليختبر الطالب نفسه بها مباشرة.</p>
-            <label for="bankDocxFileInput">اختر ملف Word (.docx) للتمارين والاختيارات</label>
+            <p>ضع كل تمرين مع خياراته وسطراً يبدأ بـ <strong>الإجابة:</strong> (أو ضع ✓ بجانب الخيار الصحيح)، وسيتم إضافتها إلى بنك الدرس الحالي.</p>
+            <label for="bankDocxFileInput">اختر ملف Word (.docx)</label>
             <input type="file" id="bankDocxFileInput" accept=".docx" />
             <button id="importBankDocxBtn" type="button" class="btn btn-accent">استيراد التمارين إلى البنك</button>
 
             <hr style="margin:18px 0;border:none;border-top:1px solid var(--border)" />
 
             <h3>توليد أسئلة عبر Gemini (ميزة اختيارية مستقلة)</h3>
-            <p>يمكنك تجاهل هذا القسم تماماً والاعتماد على الإدخال اليدوي دون أي تأثير على المنصة.</p>
             <label for="geminiCountInput">عدد الأسئلة المطلوبة</label>
             <input type="number" id="geminiCountInput" value="5" min="1" max="15" />
-            <button id="generateGeminiBtn" class="btn btn-secondary">توليد عبر Gemini</button>
+            <button id="generateGeminiBtn" type="button" class="btn btn-secondary">توليد عبر Gemini</button>
           </div>
         </div>
 
@@ -164,14 +189,14 @@
             <h3>إعدادات المنصة العامة</h3>
             <label for="siteTitleInput">اسم المنصة</label>
             <input type="text" id="siteTitleInput" />
-            <button id="saveSettingsBtn" class="btn">حفظ الإعدادات</button>
+            <button id="saveSettingsBtn" type="button" class="btn">حفظ الإعدادات</button>
           </div>
 
           <div>
             <h3>إعداد مفتاح Gemini (اختياري)</h3>
             <label for="geminiKeyInput">مفتاح Gemini API (يُحفظ محلياً في المتصفح فقط)</label>
             <input type="password" id="geminiKeyInput" placeholder="اتركه فارغاً لتعطيل Gemini" />
-            <button id="saveGeminiKeyBtn" class="btn btn-secondary">حفظ المفتاح الاختياري</button>
+            <button id="saveGeminiKeyBtn" type="button" class="btn btn-secondary">حفظ المفتاح الاختياري</button>
           </div>
         </div>
       </div>

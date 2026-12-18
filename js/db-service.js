@@ -34,14 +34,16 @@ export async function getGrades() {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-export async function getUnits(gradeId) {
-  const q = query(collection(db, "grades", gradeId, "units"), orderBy("order", "asc"));
+/* ================= الكتب التابعة للصف ================= */
+
+export async function getBooks(gradeId) {
+  const q = query(collection(db, "grades", gradeId, "books"), orderBy("order", "asc"));
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-export async function addUnit(gradeId, title, order = 1) {
-  const ref = await addDoc(collection(db, "grades", gradeId, "units"), {
+export async function addBook(gradeId, title, order = 1) {
+  const ref = await addDoc(collection(db, "grades", gradeId, "books"), {
     title: title.trim(),
     order: Number(order) || 1,
     createdAt: serverTimestamp()
@@ -49,17 +51,53 @@ export async function addUnit(gradeId, title, order = 1) {
   return ref.id;
 }
 
-export async function updateUnit(gradeId, unitId, title, order = 1) {
-  await updateDoc(doc(db, "grades", gradeId, "units", unitId), {
+export async function updateBook(gradeId, bookId, title, order = 1) {
+  await updateDoc(doc(db, "grades", gradeId, "books", bookId), {
     title: title.trim(),
     order: Number(order) || 1,
     updatedAt: serverTimestamp()
   });
 }
 
+export async function deleteBook(gradeId, bookId) {
+  await deleteDoc(doc(db, "grades", gradeId, "books", bookId));
+}
+
+/* ================= الوحدات ================= */
+
+export async function getUnits(gradeId) {
+  const q = query(collection(db, "grades", gradeId, "units"), orderBy("order", "asc"));
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+export async function addUnit(gradeId, title, order = 1, bookId = "", bookTitle = "") {
+  const ref = await addDoc(collection(db, "grades", gradeId, "units"), {
+    title: title.trim(),
+    order: Number(order) || 1,
+    bookId: bookId || "",
+    bookTitle: bookTitle || "",
+    createdAt: serverTimestamp()
+  });
+  return ref.id;
+}
+
+export async function updateUnit(gradeId, unitId, title, order = 1, bookId = "", bookTitle = "") {
+  const payload = {
+    title: title.trim(),
+    order: Number(order) || 1,
+    updatedAt: serverTimestamp()
+  };
+  if (bookId) payload.bookId = bookId;
+  if (bookTitle) payload.bookTitle = bookTitle;
+  await updateDoc(doc(db, "grades", gradeId, "units", unitId), payload);
+}
+
 export async function deleteUnit(gradeId, unitId) {
   await deleteDoc(doc(db, "grades", gradeId, "units", unitId));
 }
+
+/* ================= الدروس ================= */
 
 export async function getLessons(gradeId, unitId) {
   const q = query(
@@ -73,6 +111,7 @@ export async function getLessons(gradeId, unitId) {
 export async function saveLesson(gradeId, unitId, lessonData, lessonId = null) {
   const payload = {
     title: lessonData.title.trim(),
+    bookId: lessonData.bookId || "",
     bookType: lessonData.bookType || "جبر",
     order: Number(lessonData.order) || 1,
     explanationHtml: lessonData.explanationHtml || "",
@@ -97,6 +136,8 @@ export async function deleteLesson(gradeId, unitId, lessonId) {
   await deleteDoc(doc(db, "grades", gradeId, "units", unitId, "lessons", lessonId));
 }
 
+/* ================= بنك أسئلة الدرس ================= */
+
 export async function getLessonQuestions(gradeId, unitId, lessonId) {
   const snap = await getDocs(
     collection(db, "grades", gradeId, "units", unitId, "lessons", lessonId, "questions")
@@ -109,6 +150,7 @@ export async function addLessonQuestion(gradeId, unitId, lessonId, questionData)
     collection(db, "grades", gradeId, "units", unitId, "lessons", lessonId, "questions"),
     {
       questionText: questionData.questionText.trim(),
+      imageUrl: (questionData.imageUrl || "").trim(),
       type: questionData.type || "mcq",
       options: Array.isArray(questionData.options) ? questionData.options : [],
       correctAnswer: (questionData.correctAnswer || "").trim(),
@@ -120,37 +162,28 @@ export async function addLessonQuestion(gradeId, unitId, lessonId, questionData)
   return ref.id;
 }
 
+export async function updateLessonQuestion(gradeId, unitId, lessonId, questionId, questionData) {
+  await updateDoc(
+    doc(db, "grades", gradeId, "units", unitId, "lessons", lessonId, "questions", questionId),
+    {
+      questionText: questionData.questionText.trim(),
+      imageUrl: (questionData.imageUrl || "").trim(),
+      type: questionData.type || "mcq",
+      options: Array.isArray(questionData.options) ? questionData.options : [],
+      correctAnswer: (questionData.correctAnswer || "").trim(),
+      difficulty: questionData.difficulty || "متوسط",
+      updatedAt: serverTimestamp()
+    }
+  );
+}
+
 export async function deleteLessonQuestion(gradeId, unitId, lessonId, questionId) {
   await deleteDoc(
     doc(db, "grades", gradeId, "units", unitId, "lessons", lessonId, "questions", questionId)
   );
 }
 
-export async function getLessonQuizzes(gradeId, unitId, lessonId) {
-  const snap = await getDocs(
-    collection(db, "grades", gradeId, "units", unitId, "lessons", lessonId, "quizzes")
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-}
-
-export async function createLessonQuiz(gradeId, unitId, lessonId, quizData) {
-  const ref = await addDoc(
-    collection(db, "grades", gradeId, "units", unitId, "lessons", lessonId, "quizzes"),
-    {
-      title: quizData.title.trim(),
-      questionCount: Number(quizData.questionCount) || 5,
-      questionIds: quizData.questionIds || [],
-      createdAt: serverTimestamp()
-    }
-  );
-  return ref.id;
-}
-
-export async function deleteLessonQuiz(gradeId, unitId, lessonId, quizId) {
-  await deleteDoc(
-    doc(db, "grades", gradeId, "units", unitId, "lessons", lessonId, "quizzes", quizId)
-  );
-}
+/* ================= المستخدمون والإعدادات ================= */
 
 export async function getAllUsers() {
   const snap = await getDocs(collection(db, "users"));

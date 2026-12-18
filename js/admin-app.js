@@ -103,6 +103,10 @@ function showStatus(msg, type = "info") {
   els.status.className = `status-msg show ${type}`;
 }
 
+function fixParallelSymbols(str = "") {
+  return String(str || "").replace(/\\\\/g, " \\parallel ");
+}
+
 document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -682,15 +686,28 @@ function isQuestionStartLine(line = "") {
 
 function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوسط") {
   const temp = document.createElement("div");
-  temp.innerHTML = htmlStr || "";
+  temp.innerHTML = fixParallelSymbols(htmlStr || "");
 
-  const blocks = [...temp.querySelectorAll("p, li, div, figure")].filter((el) => {
-    const hasChildBlock = el.querySelector("p, li, div, figure");
+  // إزالة الفقرات المكررة من الدمج القديم (إذا وُجدت)
+  const rawBlocks = [...temp.querySelectorAll("p, li")].filter((el) => {
     const hasContent = (el.textContent || "").trim().length > 0 || Boolean(el.querySelector("img"));
-    return !hasChildBlock && hasContent;
+    return hasContent;
   });
 
-  const rawItems = blocks.map((b) => {
+  const seenNorm = new Set();
+  const uniqueBlocks = [];
+  for (const b of rawBlocks) {
+    const norm = (b.textContent || "").replace(/\s+/g, " ").trim();
+    const hasImg = Boolean(b.querySelector("img"));
+    // تجاهل أي فقرة نصية مكررة تماماً وليست صورة
+    if (norm && !hasImg && seenNorm.has(norm)) {
+      continue;
+    }
+    if (norm) seenNorm.add(norm);
+    uniqueBlocks.push(b);
+  }
+
+  const rawItems = uniqueBlocks.map((b) => {
     const imgs = [...b.querySelectorAll("img")]
       .map((img) => img.getAttribute("src") || "")
       .filter(Boolean);
@@ -698,13 +715,14 @@ function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوس�
     clone.querySelectorAll("img").forEach((img) => img.remove());
     return {
       html: clone.innerHTML.trim(),
-      text: (clone.textContent || "").trim(),
+      text: (clone.textContent || "").replace(/\s+/g, " ").trim(),
       imgs
     };
   });
 
   const parsed = [];
   let current = null;
+  let waitingForAnswerNextLine = false;
 
   function stripOptionPrefix(str = "") {
     return str.replace(/^(?:[أابجدهـ]|option)\s*[\)\.\:\-]\s*/i, "").trim();
@@ -712,7 +730,7 @@ function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوس�
 
   function pushCurrent() {
     if (!current || (!current.questionText && !current.imageUrl)) return;
-    const cleanOpts = current.options.filter(Boolean);
+    const cleanOpts = [...new Set(current.options.map((o) => o.trim()).filter(Boolean))];
     let correct = (current.explicitCorrect || "").trim();
 
     if (!correct && cleanOpts.length) {
@@ -723,12 +741,9 @@ function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوس�
     const normalizedOpts = cleanOpts.map((o) =>
       o.replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "").trim()
     );
-    const finalText = current.extraHtmlParts.length
-      ? `${current.questionText}<div style="margin-top:6px">${current.extraHtmlParts.join("<br/>")}</div>`
-      : current.questionText;
 
     parsed.push({
-      questionText: finalText,
+      questionText: current.questionText,
       imageUrl: current.imageUrl || "",
       type: "mcq",
       options: normalizedOpts,
@@ -742,39 +757,50 @@ function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوس�
     const line = item.text;
     const htmlLine = item.html;
 
+    // إذا كان السطر السابق هو "الإجابة:" فقط، فهذا السطر هو نص الإجابة الصحيحة
+    if (waitingForAnswerNextLine) {
+      if (line && current) {
+        current.explicitCorrect = stripOptionPrefix(line)
+          .replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "")
+          .trim();
+        waitingForAnswerNextLine = false;
+        continue;
+      }
+    }
+
     if (item.imgs.length && current) {
       if (!current.imageUrl) {
         current.imageUrl = item.imgs[0];
       }
-      if (item.imgs.length > 1) {
-        item.imgs.slice(1).forEach((src) => {
-          current.extraHtmlParts.push(
-            `<img src="${escapeHtml(src)}" alt="" style="max-width:260px;border-radius:6px" />`
-          );
-        });
-      }
       if (!line) continue;
     }
 
+    // سطر يبدأ بـ الإجابة: (مع أو بدون نص في نفس السطر)
     const ansMatch = line.match(
-      /^(?:الإجابة\s*(?:الصحيحة)?|الجواب\s*(?:الصحيح)?|الحل|الصح)\s*[:：\-]\s*(.+)$/i
+      /^(?:الإجابة\s*(?:الصحيحة)?|الجواب\s*(?:الصحيح)?|الحل|الصح)\s*[:：\-]?\s*(.*)$/i
     );
     if (ansMatch) {
       if (!current) {
-        current = { questionText: "", options: [], extraHtmlParts: [], imageUrl: "", explicitCorrect: "" };
+        current = { questionText: "", options: [], imageUrl: "", explicitCorrect: "" };
       }
-      current.explicitCorrect = stripOptionPrefix(ansMatch[1])
-        .replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "")
-        .trim();
+      const val = (ansMatch[1] || "").trim();
+      if (val) {
+        current.explicitCorrect = stripOptionPrefix(val)
+          .replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "")
+          .trim();
+        waitingForAnswerNextLine = false;
+      } else {
+        waitingForAnswerNextLine = true;
+      }
       continue;
     }
 
     if (isQuestionStartLine(line)) {
       pushCurrent();
+      waitingForAnswerNextLine = false;
       current = {
         questionText: htmlLine,
         options: [],
-        extraHtmlParts: [],
         imageUrl: item.imgs[0] || "",
         explicitCorrect: ""
       };
@@ -785,7 +811,6 @@ function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوس�
       current = {
         questionText: htmlLine,
         options: [],
-        extraHtmlParts: [],
         imageUrl: item.imgs[0] || "",
         explicitCorrect: ""
       };
@@ -799,8 +824,6 @@ function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوس�
       current.questionText = htmlLine;
     } else if (current.options.length === 0) {
       current.questionText = `${current.questionText}<br/>${htmlLine}`;
-    } else {
-      current.extraHtmlParts.push(htmlLine);
     }
   }
 

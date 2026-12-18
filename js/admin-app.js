@@ -2,6 +2,10 @@ import { watchAuth, loginUser, logoutUser, ADMIN_EMAIL } from "./auth.js";
 import {
   ensureDefaultGrades,
   getGrades,
+  getBooks,
+  addBook,
+  updateBook,
+  deleteBook,
   getUnits,
   addUnit,
   updateUnit,
@@ -11,6 +15,7 @@ import {
   deleteLesson,
   getLessonQuestions,
   addLessonQuestion,
+  updateLessonQuestion,
   deleteLessonQuestion,
   getAllUsers,
   setUserApproval,
@@ -29,24 +34,35 @@ const els = {
   adminLoginBtn: document.getElementById("adminLoginBtn"),
   adminLogoutBtn: document.getElementById("adminLogoutBtn"),
   admGrade: document.getElementById("admGrade"),
+  admBook: document.getElementById("admBook"),
   admUnit: document.getElementById("admUnit"),
   admLesson: document.getElementById("admLesson"),
+  newBookTitle: document.getElementById("newBookTitle"),
+  newBookOrder: document.getElementById("newBookOrder"),
+  addBookBtn: document.getElementById("addBookBtn"),
+  cancelBookEditBtn: document.getElementById("cancelBookEditBtn"),
+  booksList: document.getElementById("booksList"),
   newUnitTitle: document.getElementById("newUnitTitle"),
   newUnitOrder: document.getElementById("newUnitOrder"),
   addUnitBtn: document.getElementById("addUnitBtn"),
+  unitsList: document.getElementById("unitsList"),
   lessonTitleInput: document.getElementById("lessonTitleInput"),
-  lessonBookInput: document.getElementById("lessonBookInput"),
   lessonOrderInput: document.getElementById("lessonOrderInput"),
   docxFileInput: document.getElementById("docxFileInput"),
   lessonExplanationInput: document.getElementById("lessonExplanationInput"),
   saveLessonBtn: document.getElementById("saveLessonBtn"),
   clearLessonFormBtn: document.getElementById("clearLessonFormBtn"),
   lessonsList: document.getElementById("lessonsList"),
+  qFormHeading: document.getElementById("qFormHeading"),
   qTextInput: document.getElementById("qTextInput"),
+  qImageUrlInput: document.getElementById("qImageUrlInput"),
   qOptionsInput: document.getElementById("qOptionsInput"),
   qCorrectInput: document.getElementById("qCorrectInput"),
   qDifficultyInput: document.getElementById("qDifficultyInput"),
   addQuestionBtn: document.getElementById("addQuestionBtn"),
+  previewQuestionBtn: document.getElementById("previewQuestionBtn"),
+  cancelEditQuestionBtn: document.getElementById("cancelEditQuestionBtn"),
+  questionPreviewBox: document.getElementById("questionPreviewBox"),
   bankDocxFileInput: document.getElementById("bankDocxFileInput"),
   importBankDocxBtn: document.getElementById("importBankDocxBtn"),
   geminiCountInput: document.getElementById("geminiCountInput"),
@@ -59,70 +75,26 @@ const els = {
   saveGeminiKeyBtn: document.getElementById("saveGeminiKeyBtn")
 };
 
-let editingLessonId = null;
+let editingBookId = null;
 let editingUnitId = null;
+let editingLessonId = null;
+let editingQuestionId = null;
+
+let currentBooks = [];
 let currentUnits = [];
 let currentLessons = [];
+let currentQuestions = [];
 
 function setHtmlSafe(el, html) {
-  if (el) {
-    el.innerHTML = html;
-  }
+  if (el) el.innerHTML = html;
 }
 
-function ensureBookSelectorAndUnitsUi() {
-  const bar = document.getElementById("curriculumBar");
-  if (bar && els.admGrade && !document.getElementById("admBook")) {
-    bar.classList.remove("grid-3");
-    bar.classList.add("grid-4");
-
-    const bookDiv = document.createElement("div");
-    bookDiv.innerHTML = `
-      <label for="admBook">الكتاب</label>
-      <select id="admBook">
-        <option value="all">جميع الكتب (جبر وهندسة)</option>
-        <option value="جبر">جبر</option>
-        <option value="هندسة">هندسة</option>
-      </select>
-    `;
-    const gradeParent = els.admGrade.parentElement;
-    if (gradeParent && gradeParent.nextSibling) {
-      bar.insertBefore(bookDiv, gradeParent.nextSibling);
-    } else {
-      bar.appendChild(bookDiv);
-    }
-
-    document.getElementById("admBook").addEventListener("change", () => {
-      const bookVal = document.getElementById("admBook").value;
-      if (els.lessonBookInput && (bookVal === "جبر" || bookVal === "هندسة")) {
-        els.lessonBookInput.value = bookVal;
-      }
-      refreshLessons();
-    });
-  }
-
-  if (!document.getElementById("unitsManagerCard")) {
-    const lessonsTab = document.getElementById("lessonsTab");
-    if (lessonsTab) {
-      const card = document.createElement("div");
-      card.id = "unitsManagerCard";
-      card.className = "card";
-      card.innerHTML = `
-        <h3>إدارة وحدات الصف الحالي (تعديل / حذف)</h3>
-        <div id="unitsList"></div>
-      `;
-      const lessonsCard = els.lessonsList?.closest(".card");
-      if (lessonsCard) {
-        lessonsTab.insertBefore(card, lessonsCard);
-      } else {
-        lessonsTab.appendChild(card);
-      }
-    }
-  }
-}
-
-function getSelectedBookFilter() {
-  return document.getElementById("admBook")?.value || "all";
+function escapeHtml(str = "") {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 function showStatus(msg, type = "info") {
@@ -131,121 +103,12 @@ function showStatus(msg, type = "info") {
   els.status.className = `status-msg show ${type}`;
 }
 
-function isQuestionStartLine(line = "") {
-  return /^(تمرين\s*\d+|سؤال\s*\d+|مسألة\s*\d+|تدريب\s*\d+|\d+\s*[\)\.\:\-]|[\u2460-\u2473])/i.test(
-    line.trim()
-  );
-}
-
-function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوسط") {
-  const temp = document.createElement("div");
-  temp.innerHTML = htmlStr || "";
-
-  const blocks = [...temp.querySelectorAll("p, li, div")].filter((el) => {
-    const childrenBlocks = el.querySelectorAll("p, li, div");
-    return childrenBlocks.length === 0 && (el.textContent || "").trim().length > 0;
-  });
-
-  const rawItems = blocks.length
-    ? blocks.map((b) => ({
-        html: b.innerHTML.trim(),
-        text: (b.textContent || "").trim()
-      }))
-    : (temp.textContent || "")
-        .split(/\r?\n/)
-        .map((t) => t.trim())
-        .filter(Boolean)
-        .map((t) => ({ html: t, text: t }));
-
-  const parsedQuestions = [];
-  let current = null;
-
-  function pushCurrent() {
-    if (!current || !current.questionText) return;
-    const cleanOptions = current.options.filter(Boolean);
-    let correct = (current.explicitCorrect || "").trim();
-
-    if (!correct && cleanOptions.length) {
-      const marked = cleanOptions.find((o) => /[✓✔\*]$/.test(o) || /^[✓✔\*]/.test(o));
-      correct = marked ? marked.replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "").trim() : cleanOptions[0];
-    }
-
-    const normalizedOptions = cleanOptions.map((o) =>
-      o.replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "").trim()
-    );
-
-    parsedQuestions.push({
-      questionText: current.questionText,
-      type: "mcq",
-      options: normalizedOptions,
-      correctAnswer: correct || normalizedOptions[0] || "",
-      difficulty: current.difficulty || defaultDifficulty,
-      source: "docx_bank"
-    });
-  }
-
-  for (const item of rawItems) {
-    const line = item.text;
-    const htmlLine = item.html;
-
-    const answerMatch = line.match(/^(?:الإجابة\s*(?:الصحيحة)?|الجواب\s*(?:الصحيح)?|الحل|الصح)\s*[:：\-]\s*(.+)$/i);
-    if (answerMatch) {
-      if (!current) {
-        current = {
-          questionText: "",
-          options: [],
-          explicitCorrect: "",
-          difficulty: defaultDifficulty
-        };
-      }
-      current.explicitCorrect = answerMatch[1]
-        .replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "")
-        .trim();
-      continue;
-    }
-
-    if (isQuestionStartLine(line)) {
-      pushCurrent();
-      current = {
-        questionText: htmlLine,
-        options: [],
-        explicitCorrect: "",
-        difficulty: defaultDifficulty
-      };
-      continue;
-    }
-
-    if (!current) {
-      current = {
-        questionText: htmlLine,
-        options: [],
-        explicitCorrect: "",
-        difficulty: defaultDifficulty
-      };
-      continue;
-    }
-
-    const optionPrefixMatch = line.match(/^(?:[أابجدهـ]|option)\s*[\)\.\:\-]\s*(.+)$/i);
-    if (optionPrefixMatch) {
-      current.options.push(optionPrefixMatch[1].trim());
-    } else if (!current.questionText) {
-      current.questionText = htmlLine;
-    } else {
-      current.options.push(line);
-    }
-  }
-
-  pushCurrent();
-  return parsedQuestions;
-}
-
 document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
     btn.classList.add("active");
-    const targetPanel = document.getElementById(btn.dataset.tab);
-    if (targetPanel) targetPanel.classList.remove("hidden");
+    document.getElementById(btn.dataset.tab)?.classList.remove("hidden");
   });
 });
 
@@ -254,8 +117,7 @@ els.adminLoginBtn?.addEventListener("click", async () => {
     showStatus("جاري التحقق من بيانات الدخول...", "info");
     await loginUser(els.adminEmail?.value || "", els.adminPassword?.value || "");
   } catch (err) {
-    const code = err?.code || "unknown-error";
-    showStatus(`تعذر تسجيل الدخول (${code}): ${err?.message || "تحقق من البريد وكلمة المرور."}`, "error");
+    showStatus(`تعذر تسجيل الدخول (${err?.code || "error"}): ${err?.message || ""}`, "error");
   }
 });
 
@@ -285,7 +147,6 @@ watchAuth(async (user, profile) => {
   els.panel?.classList.remove("hidden");
   els.adminLogoutBtn?.classList.remove("hidden");
   if (els.geminiKeyInput) els.geminiKeyInput.value = getSavedGeminiKey();
-  ensureBookSelectorAndUnitsUi();
 
   try {
     await ensureDefaultGrades();
@@ -300,78 +161,210 @@ watchAuth(async (user, profile) => {
 async function initCurriculum() {
   const grades = await getGrades();
   if (els.admGrade) {
-    els.admGrade.innerHTML = grades.map((g) => `<option value="${g.id}">${g.name}</option>`).join("");
+    els.admGrade.innerHTML = grades.map((g) => `<option value="${g.id}">${escapeHtml(g.name)}</option>`).join("");
   }
+  await refreshBooks();
+}
+
+/* ================= الكتب ================= */
+
+function resetBookForm() {
+  editingBookId = null;
+  if (els.newBookTitle) els.newBookTitle.value = "";
+  if (els.newBookOrder) els.newBookOrder.value = 1;
+  if (els.addBookBtn) els.addBookBtn.textContent = "إضافة كتاب";
+  els.cancelBookEditBtn?.classList.add("hidden");
+}
+
+function renderBooksList() {
+  const gradeId = els.admGrade?.value;
+  setHtmlSafe(
+    els.booksList,
+    currentBooks.length
+      ? currentBooks
+          .map(
+            (b) => `
+          <div class="list-item">
+            <div>
+              <strong>${escapeHtml(b.title)}</strong>
+              <span class="badge">الترتيب: ${b.order || 1}</span>
+              ${b.id.startsWith("legacy_") ? `<span class="badge">توافقي (غير محفوظ ككتاب مستقل)</span>` : ""}
+            </div>
+            <div>
+              ${
+                !b.id.startsWith("legacy_")
+                  ? `<button class="btn btn-sm edit-book-btn" data-id="${b.id}">تعديل</button>
+                     <button class="btn btn-sm btn-danger del-book-btn" data-id="${b.id}">حذف</button>`
+                  : `<button class="btn btn-sm btn-accent promote-book-btn" data-title="${escapeHtml(b.title)}">حفظ ككتاب مستقل</button>`
+              }
+            </div>
+          </div>`
+          )
+          .join("")
+      : "<p>لا توجد كتب مضافة لهذا الصف بعد.</p>"
+  );
+
+  els.booksList?.querySelectorAll(".edit-book-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const book = currentBooks.find((x) => x.id === btn.dataset.id);
+      if (!book) return;
+      editingBookId = book.id;
+      els.newBookTitle.value = book.title || "";
+      els.newBookOrder.value = book.order || 1;
+      els.addBookBtn.textContent = "حفظ تعديل الكتاب";
+      els.cancelBookEditBtn?.classList.remove("hidden");
+    });
+  });
+
+  els.booksList?.querySelectorAll(".del-book-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!confirm("هل أنت متأكد من حذف هذا الكتاب؟")) return;
+      await deleteBook(gradeId, btn.dataset.id);
+      resetBookForm();
+      await refreshBooks();
+      showStatus("تم حذف الكتاب.");
+    });
+  });
+
+  els.booksList?.querySelectorAll(".promote-book-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const newId = await addBook(gradeId, btn.dataset.title, 1);
+      await refreshBooks();
+      if (els.admBook) els.admBook.value = newId;
+      await refreshUnits();
+      showStatus("تم حفظ الكتاب ككيان مستقل في Firestore.");
+    });
+  });
+}
+
+async function refreshBooks() {
+  const gradeId = els.admGrade?.value;
+  resetBookForm();
+  currentBooks = gradeId ? await getBooks(gradeId) : [];
+
+  if (!currentBooks.length && gradeId) {
+    const units = await getUnits(gradeId);
+    if (units.some((u) => !u.bookId)) {
+      currentBooks = [
+        { id: "legacy_جبر", title: "جبر", order: 1 },
+        { id: "legacy_هندسة", title: "هندسة", order: 2 }
+      ];
+    }
+  }
+
+  if (els.admBook) {
+    els.admBook.innerHTML = currentBooks.length
+      ? currentBooks.map((b) => `<option value="${b.id}">${escapeHtml(b.title)}</option>`).join("")
+      : `<option value="">أضف كتاباً أولاً</option>`;
+  }
+
+  renderBooksList();
   await refreshUnits();
 }
 
-function renderUnitsList() {
-  const container = document.getElementById("unitsList");
-  if (!container) return;
+els.addBookBtn?.addEventListener("click", async () => {
   const gradeId = els.admGrade?.value;
+  const title = els.newBookTitle?.value.trim();
+  if (!gradeId || !title) {
+    showStatus("أدخل اسم الكتاب أولاً.", "error");
+    return;
+  }
 
+  if (editingBookId) {
+    const targetId = editingBookId;
+    await updateBook(gradeId, targetId, title, els.newBookOrder?.value || 1);
+    resetBookForm();
+    await refreshBooks();
+    if (els.admBook) els.admBook.value = targetId;
+    await refreshUnits();
+    showStatus("تم تعديل الكتاب بنجاح.");
+  } else {
+    const newId = await addBook(gradeId, title, els.newBookOrder?.value || 1);
+    resetBookForm();
+    await refreshBooks();
+    if (els.admBook) els.admBook.value = newId;
+    await refreshUnits();
+    showStatus("تمت إضافة الكتاب بنجاح.");
+  }
+});
+
+els.cancelBookEditBtn?.addEventListener("click", resetBookForm);
+
+/* ================= الوحدات ================= */
+
+function renderUnitsList() {
+  const gradeId = els.admGrade?.value;
   setHtmlSafe(
-    container,
+    els.unitsList,
     currentUnits.length
       ? currentUnits
           .map(
             (u) => `
-        <div class="list-item">
-          <div>
-            <strong>${u.title}</strong>
-            <span class="badge">الترتيب: ${u.order || 1}</span>
-          </div>
-          <div>
-            <button class="btn btn-sm edit-unit-btn" data-id="${u.id}">تعديل</button>
-            <button class="btn btn-sm btn-danger del-unit-btn" data-id="${u.id}">حذف</button>
-          </div>
-        </div>`
+          <div class="list-item">
+            <div>
+              <strong>${escapeHtml(u.title)}</strong>
+              <span class="badge">الترتيب: ${u.order || 1}</span>
+            </div>
+            <div>
+              <button class="btn btn-sm edit-unit-btn" data-id="${u.id}">تعديل</button>
+              <button class="btn btn-sm btn-danger del-unit-btn" data-id="${u.id}">حذف</button>
+            </div>
+          </div>`
           )
           .join("")
-      : "<p>لا توجد وحدات مضافة لهذا الصف بعد.</p>"
+      : "<p>لا توجد وحدات مضافة لهذا الكتاب بعد.</p>"
   );
 
-  container.querySelectorAll(".edit-unit-btn").forEach((btn) => {
+  els.unitsList?.querySelectorAll(".edit-unit-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const unit = currentUnits.find((x) => x.id === btn.dataset.id);
       if (!unit) return;
       editingUnitId = unit.id;
-      if (els.newUnitTitle) els.newUnitTitle.value = unit.title || "";
-      if (els.newUnitOrder) els.newUnitOrder.value = unit.order || 1;
-      if (els.addUnitBtn) els.addUnitBtn.textContent = "حفظ تعديل الوحدة";
+      els.newUnitTitle.value = unit.title || "";
+      els.newUnitOrder.value = unit.order || 1;
+      els.addUnitBtn.textContent = "حفظ تعديل الوحدة";
       showStatus("تم تحميل بيانات الوحدة للتعديل.");
     });
   });
 
-  container.querySelectorAll(".del-unit-btn").forEach((btn) => {
+  els.unitsList?.querySelectorAll(".del-unit-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
       if (!confirm("هل أنت متأكد من حذف هذه الوحدة؟")) return;
-      try {
-        await deleteUnit(gradeId, btn.dataset.id);
-        if (editingUnitId === btn.dataset.id) {
-          editingUnitId = null;
-          if (els.newUnitTitle) els.newUnitTitle.value = "";
-          if (els.newUnitOrder) els.newUnitOrder.value = 1;
-          if (els.addUnitBtn) els.addUnitBtn.textContent = "إضافة وحدة";
-        }
-        await refreshUnits();
-        showStatus("تم حذف الوحدة.");
-      } catch (err) {
-        showStatus("تعذر حذف الوحدة.", "error");
-      }
+      await deleteUnit(gradeId, btn.dataset.id);
+      editingUnitId = null;
+      els.addUnitBtn.textContent = "إضافة وحدة";
+      await refreshUnits();
+      showStatus("تم حذف الوحدة.");
     });
   });
 }
 
 async function refreshUnits() {
   const gradeId = els.admGrade?.value;
+  const bookId = els.admBook?.value;
   editingUnitId = null;
   if (els.addUnitBtn) els.addUnitBtn.textContent = "إضافة وحدة";
-  currentUnits = gradeId ? await getUnits(gradeId) : [];
+  currentUnits = [];
+
+  if (gradeId && bookId) {
+    const allUnits = await getUnits(gradeId);
+    if (bookId.startsWith("legacy_")) {
+      const legacyBookType = bookId.replace("legacy_", "");
+      for (const u of allUnits) {
+        if (u.bookId) continue;
+        const lessons = await getLessons(gradeId, u.id);
+        if (lessons.some((l) => (l.bookType || "جبر") === legacyBookType)) {
+          currentUnits.push(u);
+        }
+      }
+    } else {
+      currentUnits = allUnits.filter((u) => u.bookId === bookId);
+    }
+  }
 
   if (els.admUnit) {
     els.admUnit.innerHTML = currentUnits.length
-      ? currentUnits.map((u) => `<option value="${u.id}">${u.title}</option>`).join("")
+      ? currentUnits.map((u) => `<option value="${u.id}">${escapeHtml(u.title)}</option>`).join("")
       : `<option value="">أضف وحدة أولاً</option>`;
   }
 
@@ -379,29 +372,41 @@ async function refreshUnits() {
   await refreshLessons();
 }
 
-async function refreshLessons() {
+els.addUnitBtn?.addEventListener("click", async () => {
   const gradeId = els.admGrade?.value;
-  const unitId = els.admUnit?.value;
-  const selectedBook = getSelectedBookFilter();
+  const bookId = els.admBook?.value;
+  const bookTitle = currentBooks.find((b) => b.id === bookId)?.title || "";
+  const title = els.newUnitTitle?.value.trim();
 
-  const allLessons = gradeId && unitId ? await getLessons(gradeId, unitId) : [];
-  currentLessons =
-    selectedBook === "all"
-      ? allLessons
-      : allLessons.filter((l) => (l.bookType || "جبر") === selectedBook);
-
-  if (els.admLesson) {
-    els.admLesson.innerHTML = currentLessons.length
-      ? currentLessons.map((l) => `<option value="${l.id}">${l.title}</option>`).join("")
-      : `<option value="">اختر أو أضف درساً</option>`;
+  if (!gradeId || !bookId || bookId.startsWith("legacy_") || !title) {
+    showStatus("اختر كتاباً مستقلاً وأدخل اسم الوحدة أولاً.", "error");
+    return;
   }
 
-  renderLessonsList();
-  await refreshLessonBank();
-}
+  if (editingUnitId) {
+    const targetId = editingUnitId;
+    await updateUnit(gradeId, targetId, title, els.newUnitOrder?.value || 1, bookId, bookTitle);
+    editingUnitId = null;
+    els.newUnitTitle.value = "";
+    els.newUnitOrder.value = 1;
+    els.addUnitBtn.textContent = "إضافة وحدة";
+    await refreshUnits();
+    els.admUnit.value = targetId;
+    await refreshLessons();
+    showStatus("تم تعديل الوحدة بنجاح.");
+  } else {
+    const newId = await addUnit(gradeId, title, els.newUnitOrder?.value || 1, bookId, bookTitle);
+    els.newUnitTitle.value = "";
+    await refreshUnits();
+    els.admUnit.value = newId;
+    await refreshLessons();
+    showStatus("تمت إضافة الوحدة بنجاح.");
+  }
+});
+
+/* ================= الدروس ================= */
 
 function renderLessonsList() {
-  if (!els.lessonsList) return;
   const gradeId = els.admGrade?.value;
   const unitId = els.admUnit?.value;
 
@@ -411,87 +416,75 @@ function renderLessonsList() {
       ? currentLessons
           .map(
             (l) => `
-        <div class="list-item">
-          <div>
-            <strong>${l.title}</strong>
-            <span class="badge">${l.bookType || "جبر"}</span>
-          </div>
-          <div>
-            <button class="btn btn-sm edit-lesson-btn" data-id="${l.id}">تعديل</button>
-            <button class="btn btn-sm btn-danger del-lesson-btn" data-id="${l.id}">حذف</button>
-          </div>
-        </div>`
+          <div class="list-item">
+            <div>
+              <strong>${escapeHtml(l.title)}</strong>
+              <span class="badge">الترتيب: ${l.order || 1}</span>
+            </div>
+            <div>
+              <button class="btn btn-sm edit-lesson-btn" data-id="${l.id}">تعديل</button>
+              <button class="btn btn-sm btn-danger del-lesson-btn" data-id="${l.id}">حذف</button>
+            </div>
+          </div>`
           )
           .join("")
-      : "<p>لا توجد دروس مطابقة للاختيار الحالي.</p>"
+      : "<p>لا توجد دروس في هذه الوحدة بعد.</p>"
   );
 
-  els.lessonsList.querySelectorAll(".edit-lesson-btn").forEach((btn) => {
+  els.lessonsList?.querySelectorAll(".edit-lesson-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const lesson = currentLessons.find((x) => x.id === btn.dataset.id);
       if (!lesson) return;
       editingLessonId = lesson.id;
       if (els.admLesson) els.admLesson.value = lesson.id;
-      if (els.lessonTitleInput) els.lessonTitleInput.value = lesson.title;
-      if (els.lessonBookInput) els.lessonBookInput.value = lesson.bookType || "جبر";
-      if (els.lessonOrderInput) els.lessonOrderInput.value = lesson.order || 1;
-      if (els.lessonExplanationInput) els.lessonExplanationInput.value = lesson.explanationHtml || "";
+      els.lessonTitleInput.value = lesson.title || "";
+      els.lessonOrderInput.value = lesson.order || 1;
+      els.lessonExplanationInput.value = lesson.explanationHtml || "";
       showStatus("تم تحميل الدرس للتعديل.");
     });
   });
 
-  els.lessonsList.querySelectorAll(".del-lesson-btn").forEach((btn) => {
+  els.lessonsList?.querySelectorAll(".del-lesson-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
       if (!confirm("هل أنت متأكد من حذف هذا الدرس؟")) return;
       await deleteLesson(gradeId, unitId, btn.dataset.id);
-      if (editingLessonId === btn.dataset.id) editingLessonId = null;
+      editingLessonId = null;
       await refreshLessons();
       showStatus("تم حذف الدرس.");
     });
   });
 }
 
-els.addUnitBtn?.addEventListener("click", async () => {
+async function refreshLessons() {
   const gradeId = els.admGrade?.value;
-  const title = els.newUnitTitle?.value.trim();
-  if (!gradeId || !title) {
-    showStatus("أدخل اسم الوحدة أولاً.", "error");
-    return;
+  const bookId = els.admBook?.value;
+  const unitId = els.admUnit?.value;
+
+  const allLessons = gradeId && unitId ? await getLessons(gradeId, unitId) : [];
+  if (bookId && bookId.startsWith("legacy_")) {
+    const legacyBookType = bookId.replace("legacy_", "");
+    currentLessons = allLessons.filter((l) => (l.bookType || "جبر") === legacyBookType);
+  } else {
+    currentLessons = allLessons;
   }
 
-  try {
-    if (editingUnitId) {
-      const targetId = editingUnitId;
-      await updateUnit(gradeId, targetId, title, els.newUnitOrder?.value || 1);
-      editingUnitId = null;
-      if (els.newUnitTitle) els.newUnitTitle.value = "";
-      if (els.newUnitOrder) els.newUnitOrder.value = 1;
-      if (els.addUnitBtn) els.addUnitBtn.textContent = "إضافة وحدة";
-      await refreshUnits();
-      if (els.admUnit) els.admUnit.value = targetId;
-      await refreshLessons();
-      showStatus("تم تعديل الوحدة بنجاح.");
-    } else {
-      const newUnitId = await addUnit(gradeId, title, els.newUnitOrder?.value || 1);
-      if (els.newUnitTitle) els.newUnitTitle.value = "";
-      await refreshUnits();
-      if (els.admUnit) els.admUnit.value = newUnitId;
-      await refreshLessons();
-      showStatus("تمت إضافة الوحدة بنجاح.");
-    }
-  } catch (err) {
-    showStatus("حدث خطأ أثناء حفظ الوحدة.", "error");
+  if (els.admLesson) {
+    els.admLesson.innerHTML = currentLessons.length
+      ? currentLessons.map((l) => `<option value="${l.id}">${escapeHtml(l.title)}</option>`).join("")
+      : `<option value="">اختر أو أضف درساً</option>`;
   }
-});
+
+  renderLessonsList();
+  await refreshLessonBank();
+}
 
 els.docxFileInput?.addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   try {
     showStatus("جاري استيراد النص والمعادلات من ملف Word...");
-    const html = await convertDocxFileToHtml(file);
-    if (els.lessonExplanationInput) els.lessonExplanationInput.value = html;
-    showStatus("تم استيراد محتوى ملف Word والكسور والرموز إلى حقل شرح الدرس.");
+    els.lessonExplanationInput.value = await convertDocxFileToHtml(file);
+    showStatus("تم استيراد محتوى ملف Word إلى شرح الدرس.");
   } catch (err) {
     showStatus(err.message || "تعذر قراءة ملف Word.", "error");
   }
@@ -499,6 +492,8 @@ els.docxFileInput?.addEventListener("change", async (e) => {
 
 els.saveLessonBtn?.addEventListener("click", async () => {
   const gradeId = els.admGrade?.value;
+  const bookId = els.admBook?.value || "";
+  const bookTitle = currentBooks.find((b) => b.id === bookId)?.title || "جبر";
   const unitId = els.admUnit?.value;
   const title = els.lessonTitleInput?.value.trim();
 
@@ -507,38 +502,50 @@ els.saveLessonBtn?.addEventListener("click", async () => {
     return;
   }
 
-  try {
-    const savedId = await saveLesson(
-      gradeId,
-      unitId,
-      {
-        title,
-        bookType: els.lessonBookInput?.value || "جبر",
-        order: els.lessonOrderInput?.value || 1,
-        explanationHtml: els.lessonExplanationInput?.value || "",
-        examplesHtml: ""
-      },
-      editingLessonId
-    );
-    editingLessonId = null;
-    if (els.lessonTitleInput) els.lessonTitleInput.value = "";
-    if (els.lessonExplanationInput) els.lessonExplanationInput.value = "";
-    if (els.docxFileInput) els.docxFileInput.value = "";
-    await refreshLessons();
-    if (els.admLesson) els.admLesson.value = savedId;
-    await refreshLessonBank();
-    showStatus("تم حفظ الدرس بنجاح.");
-  } catch (err) {
-    showStatus("حدث خطأ أثناء حفظ الدرس.", "error");
-  }
+  const savedId = await saveLesson(
+    gradeId,
+    unitId,
+    {
+      title,
+      bookId: bookId.startsWith("legacy_") ? "" : bookId,
+      bookType: bookTitle,
+      order: els.lessonOrderInput?.value || 1,
+      explanationHtml: els.lessonExplanationInput?.value || "",
+      examplesHtml: ""
+    },
+    editingLessonId
+  );
+
+  editingLessonId = null;
+  els.lessonTitleInput.value = "";
+  els.lessonExplanationInput.value = "";
+  if (els.docxFileInput) els.docxFileInput.value = "";
+  await refreshLessons();
+  if (els.admLesson) els.admLesson.value = savedId;
+  await refreshLessonBank();
+  showStatus("تم حفظ الدرس بنجاح.");
 });
 
 els.clearLessonFormBtn?.addEventListener("click", () => {
   editingLessonId = null;
-  if (els.lessonTitleInput) els.lessonTitleInput.value = "";
-  if (els.lessonExplanationInput) els.lessonExplanationInput.value = "";
+  els.lessonTitleInput.value = "";
+  els.lessonExplanationInput.value = "";
   if (els.docxFileInput) els.docxFileInput.value = "";
 });
+
+/* ================= بنك أسئلة الدرس ================= */
+
+function resetQuestionForm() {
+  editingQuestionId = null;
+  if (els.qFormHeading) els.qFormHeading.textContent = "إضافة سؤال للدرس المحدد";
+  if (els.qTextInput) els.qTextInput.value = "";
+  if (els.qImageUrlInput) els.qImageUrlInput.value = "";
+  if (els.qOptionsInput) els.qOptionsInput.value = "";
+  if (els.qCorrectInput) els.qCorrectInput.value = "";
+  if (els.addQuestionBtn) els.addQuestionBtn.textContent = "حفظ السؤال في بنك الدرس";
+  els.cancelEditQuestionBtn?.classList.add("hidden");
+  els.questionPreviewBox?.classList.add("hidden");
+}
 
 async function refreshLessonBank() {
   if (!els.questionsList) return;
@@ -551,22 +558,26 @@ async function refreshLessonBank() {
     return;
   }
 
-  const questions = await getLessonQuestions(gradeId, unitId, lessonId);
+  currentQuestions = await getLessonQuestions(gradeId, unitId, lessonId);
   setHtmlSafe(
     els.questionsList,
-    questions.length
-      ? questions
+    currentQuestions.length
+      ? currentQuestions
           .map(
             (q) => `
-        <div class="list-item">
-          <div>
-            <strong>${q.questionText}</strong>
-            <span class="badge">${q.difficulty || "متوسط"}</span>
-            <span class="badge">${q.source || "manual"}</span>
-            <div><small>الإجابة: ${q.correctAnswer}</small></div>
-          </div>
-          <button class="btn btn-sm btn-danger del-q-btn" data-id="${q.id}">حذف</button>
-        </div>`
+          <div class="list-item">
+            <div>
+              <strong>${q.questionText}</strong>
+              <span class="badge">${escapeHtml(q.difficulty || "متوسط")}</span>
+              <span class="badge">${escapeHtml(q.source || "manual")}</span>
+              ${q.imageUrl ? `<div style="margin:6px 0"><img src="${escapeHtml(q.imageUrl)}" alt="" style="max-width:200px;border-radius:6px" /></div>` : ""}
+              <div><small>الإجابة: ${escapeHtml(q.correctAnswer)}</small></div>
+            </div>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-sm edit-q-btn" data-id="${q.id}">تعديل</button>
+              <button class="btn btn-sm btn-danger del-q-btn" data-id="${q.id}">حذف</button>
+            </div>
+          </div>`
           )
           .join("")
       : "<p>لا توجد أسئلة في بنك هذا الدرس بعد.</p>"
@@ -574,20 +585,62 @@ async function refreshLessonBank() {
 
   await renderMath(els.questionsList);
 
+  els.questionsList.querySelectorAll(".edit-q-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const q = currentQuestions.find((x) => x.id === btn.dataset.id);
+      if (!q) return;
+      editingQuestionId = q.id;
+      if (els.qFormHeading) els.qFormHeading.textContent = "تعديل السؤال المحدد";
+      els.qTextInput.value = q.questionText || "";
+      els.qImageUrlInput.value = q.imageUrl || "";
+      els.qOptionsInput.value = (q.options || []).join("\n");
+      els.qCorrectInput.value = q.correctAnswer || "";
+      els.qDifficultyInput.value = q.difficulty || "متوسط";
+      els.addQuestionBtn.textContent = "حفظ تعديل السؤال";
+      els.cancelEditQuestionBtn?.classList.remove("hidden");
+      els.qTextInput.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  });
+
   els.questionsList.querySelectorAll(".del-q-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      if (!confirm("هل أنت متأكد من حذف هذا السؤال؟")) return;
       await deleteLessonQuestion(gradeId, unitId, lessonId, btn.dataset.id);
+      if (editingQuestionId === btn.dataset.id) resetQuestionForm();
       await refreshLessonBank();
       showStatus("تم حذف السؤال من بنك الدرس.");
     });
   });
 }
 
+els.previewQuestionBtn?.addEventListener("click", async () => {
+  if (!els.questionPreviewBox) return;
+  const text = els.qTextInput?.value.trim() || "";
+  const img = els.qImageUrlInput?.value.trim() || "";
+  const opts = (els.qOptionsInput?.value || "")
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const correct = els.qCorrectInput?.value.trim() || "";
+
+  els.questionPreviewBox.classList.remove("hidden");
+  els.questionPreviewBox.innerHTML = `
+    <div><strong>معاينة السؤال:</strong> ${text || "—"}</div>
+    ${img ? `<div style="margin:8px 0"><img src="${escapeHtml(img)}" alt="معاينة" style="max-width:280px;border-radius:6px" /></div>` : ""}
+    ${opts.length ? `<ul>${opts.map((o) => `<li>${escapeHtml(o)}</li>`).join("")}</ul>` : ""}
+    <div><small>الإجابة الصحيحة: ${escapeHtml(correct || "—")}</small></div>
+  `;
+  await renderMath(els.questionPreviewBox);
+});
+
+els.cancelEditQuestionBtn?.addEventListener("click", resetQuestionForm);
+
 els.addQuestionBtn?.addEventListener("click", async () => {
   const gradeId = els.admGrade?.value;
   const unitId = els.admUnit?.value;
   const lessonId = els.admLesson?.value;
   const questionText = els.qTextInput?.value.trim();
+  const imageUrl = els.qImageUrlInput?.value.trim() || "";
   const options = (els.qOptionsInput?.value || "")
     .split("\n")
     .map((s) => s.trim())
@@ -599,21 +652,94 @@ els.addQuestionBtn?.addEventListener("click", async () => {
     return;
   }
 
-  await addLessonQuestion(gradeId, unitId, lessonId, {
+  const payload = {
     questionText,
+    imageUrl,
     type: "mcq",
     options,
     correctAnswer,
     difficulty: els.qDifficultyInput?.value || "متوسط",
     source: "manual"
-  });
+  };
 
-  if (els.qTextInput) els.qTextInput.value = "";
-  if (els.qOptionsInput) els.qOptionsInput.value = "";
-  if (els.qCorrectInput) els.qCorrectInput.value = "";
+  if (editingQuestionId) {
+    await updateLessonQuestion(gradeId, unitId, lessonId, editingQuestionId, payload);
+    showStatus("تم تحديث السؤال بنجاح.");
+  } else {
+    await addLessonQuestion(gradeId, unitId, lessonId, payload);
+    showStatus("تم حفظ السؤال في بنك أسئلة الدرس.");
+  }
+
+  resetQuestionForm();
   await refreshLessonBank();
-  showStatus("تم حفظ السؤال في بنك أسئلة الدرس.");
 });
+
+function isQuestionStartLine(line = "") {
+  return /^(تمرين\s*\d+|سؤال\s*\d+|مسألة\s*\d+|تدريب\s*\d+|\d+\s*[\)\.\:\-]|[\u2460-\u2473])/i.test(
+    line.trim()
+  );
+}
+
+function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوسط") {
+  const temp = document.createElement("div");
+  temp.innerHTML = htmlStr || "";
+
+  const blocks = [...temp.querySelectorAll("p, li, div")].filter(
+    (el) => el.querySelectorAll("p, li, div").length === 0 && (el.textContent || "").trim().length > 0
+  );
+
+  const rawItems = blocks.length
+    ? blocks.map((b) => ({ html: b.innerHTML.trim(), text: (b.textContent || "").trim() }))
+    : (temp.textContent || "")
+        .split(/\r?\n/)
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .map((t) => ({ html: t, text: t }));
+
+  const parsed = [];
+  let current = null;
+
+  function pushCurrent() {
+    if (!current || !current.questionText) return;
+    const cleanOpts = current.options.filter(Boolean);
+    let correct = (current.explicitCorrect || "").trim();
+    if (!correct && cleanOpts.length) {
+      const marked = cleanOpts.find((o) => /[✓✔\*]$/.test(o) || /^[✓✔\*]/.test(o));
+      correct = marked ? marked.replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "").trim() : cleanOpts[0];
+    }
+    parsed.push({
+      questionText: current.questionText,
+      imageUrl: "",
+      type: "mcq",
+      options: cleanOpts.map((o) => o.replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "").trim()),
+      correctAnswer: correct || cleanOpts[0] || "",
+      difficulty: defaultDifficulty,
+      source: "docx_bank"
+    });
+  }
+
+  for (const item of rawItems) {
+    const line = item.text;
+    const ansMatch = line.match(/^(?:الإجابة\s*(?:الصحيحة)?|الجواب\s*(?:الصحيح)?|الحل|الصح)\s*[:：\-]\s*(.+)$/i);
+    if (ansMatch) {
+      if (!current) current = { questionText: "", options: [], explicitCorrect: "" };
+      current.explicitCorrect = ansMatch[1].replace(/^[✓✔\*]\s*|\s*[✓✔\*]$/g, "").trim();
+      continue;
+    }
+    if (isQuestionStartLine(line)) {
+      pushCurrent();
+      current = { questionText: item.html, options: [], explicitCorrect: "" };
+      continue;
+    }
+    if (!current) current = { questionText: item.html, options: [], explicitCorrect: "" };
+    const optMatch = line.match(/^(?:[أابجدهـ]|option)\s*[\)\.\:\-]\s*(.+)$/i);
+    if (optMatch) current.options.push(optMatch[1].trim());
+    else if (!current.questionText) current.questionText = item.html;
+    else current.options.push(line);
+  }
+  pushCurrent();
+  return parsed;
+}
 
 els.importBankDocxBtn?.addEventListener("click", async () => {
   const gradeId = els.admGrade?.value;
@@ -621,34 +747,27 @@ els.importBankDocxBtn?.addEventListener("click", async () => {
   const lessonId = els.admLesson?.value;
   const file = els.bankDocxFileInput?.files?.[0];
 
-  if (!gradeId || !unitId || !lessonId) {
-    showStatus("اختر الصف والوحدة والدرس أولاً.", "error");
-    return;
-  }
-  if (!file) {
-    showStatus("اختر ملف Word (.docx) يحتوي على التمارين أولاً.", "error");
+  if (!gradeId || !unitId || !lessonId || !file) {
+    showStatus("اختر الدرس وملف Word (.docx) أولاً.", "error");
     return;
   }
 
   try {
-    showStatus("جاري قراءة ملف Word واستخراج التمارين وخياراتها...", "info");
+    showStatus("جاري استيراد التمارين من ملف Word...", "info");
     const html = await convertDocxFileToHtml(file);
-    const parsedQuestions = parseQuestionsFromDocxHtml(html, els.qDifficultyInput?.value || "متوسط");
-
-    if (!parsedQuestions.length) {
+    const parsed = parseQuestionsFromDocxHtml(html, els.qDifficultyInput?.value || "متوسط");
+    if (!parsed.length) {
       showStatus("لم يتم العثور على تمارين واضحة داخل الملف.", "error");
       return;
     }
-
-    for (const q of parsedQuestions) {
+    for (const q of parsed) {
       await addLessonQuestion(gradeId, unitId, lessonId, q);
     }
-
-    if (els.bankDocxFileInput) els.bankDocxFileInput.value = "";
+    els.bankDocxFileInput.value = "";
     await refreshLessonBank();
-    showStatus(`تم استيراد ${parsedQuestions.length} تمارين إلى بنك أسئلة الدرس بنجاح.`);
+    showStatus(`تم استيراد ${parsed.length} تمارين إلى بنك الدرس بنجاح.`);
   } catch (err) {
-    showStatus(err?.message || "تعذر استيراد التمارين من ملف Word.", "error");
+    showStatus(err?.message || "تعذر استيراد التمارين.", "error");
   }
 });
 
@@ -657,14 +776,12 @@ els.generateGeminiBtn?.addEventListener("click", async () => {
   const unitId = els.admUnit?.value;
   const lessonId = els.admLesson?.value;
   const lesson = currentLessons.find((l) => l.id === lessonId);
-
   if (!lesson) {
     showStatus("اختر درساً أولاً.", "error");
     return;
   }
-
   try {
-    showStatus("جاري توليد الأسئلة عبر Gemini (ميزة اختيارية)...");
+    showStatus("جاري توليد الأسئلة عبر Gemini...");
     const plainText = (lesson.explanationHtml || "").replace(/<[^>]+>/g, " ");
     const generated = await generateQuestionsOptional({
       apiKey: els.geminiKeyInput?.value || "",
@@ -672,17 +789,17 @@ els.generateGeminiBtn?.addEventListener("click", async () => {
       lessonText: plainText,
       count: Number(els.geminiCountInput?.value) || 5
     });
-
     for (const q of generated) {
       await addLessonQuestion(gradeId, unitId, lessonId, q);
     }
-
     await refreshLessonBank();
     showStatus(`تمت إضافة ${generated.length} أسئلة إلى بنك الدرس.`);
   } catch (err) {
     showStatus(err.message, "error");
   }
 });
+
+/* ================= المستخدمون والإعدادات ================= */
 
 async function loadUsersSection() {
   if (!els.usersList) return;
@@ -693,22 +810,22 @@ async function loadUsersSection() {
       ? users
           .map(
             (u) => `
-        <div class="list-item">
-          <div>
-            <strong>${u.name || "مستخدم"}</strong> — <span>${u.email || ""}</span>
-            <span class="badge">${u.role || "student"}</span>
-            <span class="badge">${u.approved ? "مفعّل" : "بانتظار الموافقة"}</span>
-          </div>
-          <div>
-            ${
-              u.role !== "admin"
-                ? `<button class="btn btn-sm ${u.approved ? "btn-secondary" : "btn-accent"} toggle-user-btn" data-id="${u.id}" data-approved="${!u.approved}">
-                    ${u.approved ? "إلغاء التفعيل" : "تفعيل الحساب"}
-                   </button>`
-                : ""
-            }
-          </div>
-        </div>`
+          <div class="list-item">
+            <div>
+              <strong>${escapeHtml(u.name || "مستخدم")}</strong> — <span>${escapeHtml(u.email || "")}</span>
+              <span class="badge">${escapeHtml(u.role || "student")}</span>
+              <span class="badge">${u.approved ? "مفعّل" : "بانتظار الموافقة"}</span>
+            </div>
+            <div>
+              ${
+                u.role !== "admin"
+                  ? `<button class="btn btn-sm ${u.approved ? "btn-secondary" : "btn-accent"} toggle-user-btn" data-id="${u.id}" data-approved="${!u.approved}">
+                      ${u.approved ? "إلغاء التفعيل" : "تفعيل الحساب"}
+                     </button>`
+                  : ""
+              }
+            </div>
+          </div>`
           )
           .join("")
       : "<p>لا يوجد مستخدمون مسجلون بعد.</p>"
@@ -743,6 +860,7 @@ els.saveGeminiKeyBtn?.addEventListener("click", () => {
   showStatus("تم تحديث إعداد مفتاح Gemini الاختياري.");
 });
 
-els.admGrade?.addEventListener("change", refreshUnits);
+els.admGrade?.addEventListener("change", refreshBooks);
+els.admBook?.addEventListener("change", refreshUnits);
 els.admUnit?.addEventListener("change", refreshLessons);
 els.admLesson?.addEventListener("change", refreshLessonBank);

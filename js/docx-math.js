@@ -1,5 +1,5 @@
 function decodeXmlEntities(str = "") {
-  return str
+  return String(str || "")
     .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/&#([0-9]+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
     .replace(/&amp;/g, "&")
@@ -10,23 +10,11 @@ function decodeXmlEntities(str = "") {
 }
 
 function escapeHtml(str = "") {
-  return str
+  return String(str || "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-}
-
-function normalizeArabicText(str = "") {
-  return str
-    .replace(/[\u064B-\u065F\u0670\u0300-\u036F]/g, "")
-    .replace(/[إأآا]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ة/g, "ه")
-    .replace(/[^\u0600-\u06FF0-9a-zA-Z\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
 }
 
 function normalizeHexColor(val = "") {
@@ -52,51 +40,20 @@ function mapWordHighlightColor(val = "") {
     pink: "#FBCFE8",
     blue: "#BFDBFE",
     red: "#FECACA",
-    darkBlue: "#93C5FD",
-    darkCyan: "#67E8F9",
-    darkGreen: "#86EFAC",
-    darkMagenta: "#E879F9",
-    darkRed: "#FCA5A5",
-    darkYellow: "#FDE047",
-    darkGray: "#CBD5E1",
-    lightGray: "#E2E8F0",
+    darkblue: "#93C5FD",
+    darkcyan: "#67E8F9",
+    darkgreen: "#86EFAC",
+    darkmagenta: "#E879F9",
+    darkred: "#FCA5A5",
+    darkyellow: "#FDE047",
+    darkgray: "#CBD5E1",
+    lightgray: "#E2E8F0",
     black: "#1E293B",
     white: "#FFFFFF"
   };
 
   if (palette[key]) return palette[key];
   return normalizeHexColor(key);
-}
-
-function buildRunStyleAttr(rPrXml = "") {
-  const styles = [];
-
-  const colorMatch = rPrXml.match(/<w:color\b[^>]*w:val="([^"]*)"/i);
-  if (colorMatch) {
-    const hexColor = normalizeHexColor(colorMatch[1]);
-    if (hexColor) {
-      styles.push(`color:${hexColor}`);
-    }
-  }
-
-  const highlightMatch = rPrXml.match(/<w:highlight\b[^>]*w:val="([^"]*)"/i);
-  if (highlightMatch) {
-    const hlColor = mapWordHighlightColor(highlightMatch[1]);
-    if (hlColor) {
-      styles.push(`background-color:${hlColor};padding:1px 4px;border-radius:3px`);
-    }
-  } else {
-    const shdMatch = rPrXml.match(/<w:shd\b[^>]*w:fill="([^"]*)"/i);
-    if (shdMatch) {
-      const fillColor = normalizeHexColor(shdMatch[1]);
-      if (fillColor) {
-        styles.push(`background-color:${fillColor};padding:1px 4px;border-radius:3px`);
-      }
-    }
-  }
-
-  if (!styles.length) return "";
-  return ` style="${styles.join(";")}"`;
 }
 
 function cleanLatexString(latex = "") {
@@ -107,6 +64,11 @@ function cleanLatexString(latex = "") {
     .replace(/⇔/g, " \\Leftrightarrow ")
     .replace(/∥/g, " \\parallel ")
     .replace(/⊥/g, " \\perp ")
+    .replace(/≠/g, " \\neq ")
+    .replace(/≤/g, " \\le ")
+    .replace(/≥/g, " \\ge ")
+    .replace(/×/g, " \\times ")
+    .replace(/÷/g, " \\div ")
     .replace(/\s+/g, " ")
     .replace(/\{\s+/g, "{")
     .replace(/\s+\}/g, "}")
@@ -121,11 +83,6 @@ function cleanLatexString(latex = "") {
   return s.trim();
 }
 
-function extractMathTextNodes(xmlFragment) {
-  const matches = [...xmlFragment.matchAll(/<m:t[^>]*>([\s\S]*?)<\/m:t>/g)];
-  return matches.map((m) => decodeXmlEntities(m[1])).join("").trim();
-}
-
 function mapDelimiterChar(chr = "") {
   const clean = decodeXmlEntities(chr).trim();
   if (!clean) return "";
@@ -138,323 +95,437 @@ function mapDelimiterChar(chr = "") {
 
 function convertAccentToLatex(base, rawChr) {
   const accChr = decodeXmlEntities(rawChr || "").trim();
-
-  const acuteChars = new Set([
-    "´",
-    "́",
-    "′",
-    "׳",
-    "\u00B4",
-    "\u0301",
-    "\u2032",
-    "\u02CA",
-    "\u02B9"
-  ]);
-  if (acuteChars.has(accChr)) {
-    return ` \\acute{${base}} `;
-  }
-
+  const acuteChars = new Set(["´", "́", "′", "׳", "\u00B4", "\u0301", "\u2032", "\u02CA", "\u02B9"]);
+  if (acuteChars.has(accChr)) return ` \\acute{${base}} `;
   if (accChr === "̄" || accChr === "¯" || accChr === "‾" || accChr === "\u0304" || accChr === "\u00AF") {
     return ` \\overline{${base}} `;
   }
   if (accChr === "̃" || accChr === "~" || accChr === "\u0303" || accChr === "\u02DC") {
     return ` \\tilde{${base}} `;
   }
-  if (accChr === "̇" || accChr === "\u0307") {
-    return ` \\dot{${base}} `;
-  }
-
+  if (accChr === "̇" || accChr === "\u0307") return ` \\dot{${base}} `;
   return ` \\widehat{${base}} `;
 }
 
-function convertOmmlNodeToLatex(ommlXml) {
-  let out = ommlXml;
-
-  out = out.replace(/<m:acc>([\s\S]*?)<\/m:acc>/g, (_, accBody) => {
-    const chrMatch = accBody.match(/<m:chr\b[^>]*m:val="([^"]*)"/i);
-    const eMatch = accBody.match(/<m:e>([\s\S]*?)<\/m:e>/i);
-    const base = cleanLatexString(convertOmmlNodeToLatex(eMatch ? eMatch[1] : ""));
-    if (!base) return "";
-    return convertAccentToLatex(base, chrMatch ? chrMatch[1] : "");
-  });
-
-  out = out.replace(/<m:m>([\s\S]*?)<\/m:m>/g, (_, matrixBody) => {
-    const rows = [...matrixBody.matchAll(/<m:mr>([\s\S]*?)<\/m:mr>/g)];
-    if (!rows.length) return "";
-    const rowLatex = rows
-      .map((rMatch) => {
-        const cells = [...rMatch[1].matchAll(/<m:e>([\s\S]*?)<\/m:e>/g)];
-        return cells
-          .map((cMatch) => cleanLatexString(convertOmmlNodeToLatex(cMatch[1])) || "\\cdot")
-          .join(" & ");
-      })
-      .join(" \\\\ ");
-    return ` \\begin{matrix} ${rowLatex} \\end{matrix} `;
-  });
-
-  out = out.replace(/<m:eqArr>([\s\S]*?)<\/m:eqArr>/g, (_, eqArrBody) => {
-    const items = [...eqArrBody.matchAll(/<m:e>([\s\S]*?)<\/m:e>/g)];
-    if (!items.length) return "";
-    const lines = items
-      .map((item) => cleanLatexString(convertOmmlNodeToLatex(item[1])))
-      .filter(Boolean)
-      .join(" \\\\ ");
-    return ` \\begin{matrix} ${lines} \\end{matrix} `;
-  });
-
-  out = out.replace(/<m:f>([\s\S]*?)<\/m:f>/g, (_, body) => {
-    const numMatch = body.match(/<m:num>([\s\S]*?)<\/m:num>/);
-    const denMatch = body.match(/<m:den>([\s\S]*?)<\/m:den>/);
-    const num = cleanLatexString(convertOmmlNodeToLatex(numMatch ? numMatch[1] : ""));
-    const den = cleanLatexString(convertOmmlNodeToLatex(denMatch ? denMatch[1] : ""));
-    return ` \\frac{${num}}{${den}} `;
-  });
-
-  out = out.replace(/<m:rad>([\s\S]*?)<\/m:rad>/g, (_, body) => {
-    const degMatch = body.match(/<m:deg>([\s\S]*?)<\/m:deg>/);
-    const eMatch = body.match(/<m:e>([\s\S]*?)<\/m:e>/);
-    const degText = degMatch ? cleanLatexString(convertOmmlNodeToLatex(degMatch[1])) : "";
-    const baseText = cleanLatexString(convertOmmlNodeToLatex(eMatch ? eMatch[1] : ""));
-    return degText ? ` \\sqrt[${degText}]{${baseText}} ` : ` \\sqrt{${baseText}} `;
-  });
-
-  out = out.replace(/<m:sSup>([\s\S]*?)<\/m:sSup>/g, (_, body) => {
-    const eMatch = body.match(/<m:e>([\s\S]*?)<\/m:e>/);
-    const supMatch = body.match(/<m:sup>([\s\S]*?)<\/m:sup>/);
-    const base = cleanLatexString(convertOmmlNodeToLatex(eMatch ? eMatch[1] : ""));
-    const sup = cleanLatexString(convertOmmlNodeToLatex(supMatch ? supMatch[1] : ""));
-    return `{${base}}^{${sup}}`;
-  });
-
-  out = out.replace(/<m:sSub>([\s\S]*?)<\/m:sSub>/g, (_, body) => {
-    const eMatch = body.match(/<m:e>([\s\S]*?)<\/m:e>/);
-    const subMatch = body.match(/<m:sub>([\s\S]*?)<\/m:sub>/);
-    const base = cleanLatexString(convertOmmlNodeToLatex(eMatch ? eMatch[1] : ""));
-    const sub = cleanLatexString(convertOmmlNodeToLatex(subMatch ? subMatch[1] : ""));
-    return `{${base}}_{${sub}}`;
-  });
-
-  out = out.replace(/<m:d>([\s\S]*?)<\/m:d>/g, (_, dBody) => {
-    const begMatch = dBody.match(/<m:begChr\b[^>]*m:val="([^"]*)"/);
-    const endMatch = dBody.match(/<m:endChr\b[^>]*m:val="([^"]*)"/);
-    const leftDelim = begMatch ? mapDelimiterChar(begMatch[1]) : "(";
-    const rightDelim = endMatch ? mapDelimiterChar(endMatch[1]) : ")";
-    const innerItems = [...dBody.matchAll(/<m:e>([\s\S]*?)<\/m:e>/g)]
-      .map((m) => cleanLatexString(convertOmmlNodeToLatex(m[1])))
-      .filter(Boolean)
-      .join(" , ");
-
-    if (!innerItems) return "";
-    const leftExpr = leftDelim ? `\\left${leftDelim}` : "\\left.";
-    const rightExpr = rightDelim ? `\\right${rightDelim}` : "\\right.";
-    return ` ${leftExpr} ${innerItems} ${rightExpr} `;
-  });
-
-  out = out.replace(/<[^>]+>/g, " ");
-  return cleanLatexString(out);
+function getLocalName(node) {
+  return node ? (node.localName || node.nodeName.split(":").pop()) : "";
 }
 
-function wrapMathToken(latex, isDisplay = false) {
+function getAttr(el, localName) {
+  if (!el || !el.attributes) return "";
+  for (let i = 0; i < el.attributes.length; i++) {
+    const attr = el.attributes[i];
+    if (attr.localName === localName || attr.name === localName || attr.name.endsWith(`:${localName}`)) {
+      return attr.value || "";
+    }
+  }
+  return "";
+}
+
+function findDirectChild(el, localName) {
+  if (!el || !el.childNodes) return null;
+  for (let i = 0; i < el.childNodes.length; i++) {
+    const child = el.childNodes[i];
+    if (child.nodeType === 1 && getLocalName(child) === localName) return child;
+  }
+  return null;
+}
+
+function findDirectChildren(el, localName) {
+  const out = [];
+  if (!el || !el.childNodes) return out;
+  for (let i = 0; i < el.childNodes.length; i++) {
+    const child = el.childNodes[i];
+    if (child.nodeType === 1 && getLocalName(child) === localName) out.push(child);
+  }
+  return out;
+}
+
+/* تحويل عقدة OMML باستخدام DOM بشكل متداخل ودقيق (يدعم الكسور داخل الكسور والجذور والأسس) */
+function ommlElementToLatex(node) {
+  if (!node) return "";
+  if (node.nodeType === 3) return node.nodeValue || "";
+  if (node.nodeType !== 1) return "";
+
+  const name = getLocalName(node);
+
+  if (name === "t") {
+    return node.textContent || "";
+  }
+
+  if (name === "f") {
+    const numEl = findDirectChild(node, "num");
+    const denEl = findDirectChild(node, "den");
+    const num = cleanLatexString(ommlChildrenToLatex(numEl));
+    const den = cleanLatexString(ommlChildrenToLatex(denEl));
+    return ` \\frac{${num}}{${den}} `;
+  }
+
+  if (name === "rad") {
+    const degEl = findDirectChild(node, "deg");
+    const eEl = findDirectChild(node, "e");
+    const deg = cleanLatexString(ommlChildrenToLatex(degEl));
+    const base = cleanLatexString(ommlChildrenToLatex(eEl));
+    return deg ? ` \\sqrt[${deg}]{${base}} ` : ` \\sqrt{${base}} `;
+  }
+
+  if (name === "sSup") {
+    const eEl = findDirectChild(node, "e");
+    const supEl = findDirectChild(node, "sup");
+    const base = cleanLatexString(ommlChildrenToLatex(eEl));
+    const sup = cleanLatexString(ommlChildrenToLatex(supEl));
+    return `{${base}}^{${sup}}`;
+  }
+
+  if (name === "sSub") {
+    const eEl = findDirectChild(node, "e");
+    const subEl = findDirectChild(node, "sub");
+    const base = cleanLatexString(ommlChildrenToLatex(eEl));
+    const sub = cleanLatexString(ommlChildrenToLatex(subEl));
+    return `{${base}}_{${sub}}`;
+  }
+
+  if (name === "sSubSup") {
+    const eEl = findDirectChild(node, "e");
+    const subEl = findDirectChild(node, "sub");
+    const supEl = findDirectChild(node, "sup");
+    const base = cleanLatexString(ommlChildrenToLatex(eEl));
+    const sub = cleanLatexString(ommlChildrenToLatex(subEl));
+    const sup = cleanLatexString(ommlChildrenToLatex(supEl));
+    return `{${base}}_{${sub}}^{${sup}}`;
+  }
+
+  if (name === "d") {
+    const dPr = findDirectChild(node, "dPr");
+    const begChr = dPr ? getAttr(findDirectChild(dPr, "begChr"), "val") : "(";
+    const endChr = dPr ? getAttr(findDirectChild(dPr, "endChr"), "val") : ")";
+    const leftDelim = mapDelimiterChar(begChr || "(");
+    const rightDelim = mapDelimiterChar(endChr || ")");
+    const items = findDirectChildren(node, "e")
+      .map((e) => cleanLatexString(ommlChildrenToLatex(e)))
+      .filter(Boolean)
+      .join(" , ");
+    if (!items) return "";
+    return ` ${leftDelim ? `\\left${leftDelim}` : "\\left."} ${items} ${rightDelim ? `\\right${rightDelim}` : "\\right."} `;
+  }
+
+  if (name === "acc") {
+    const accPr = findDirectChild(node, "accPr");
+    const chrVal = accPr ? getAttr(findDirectChild(accPr, "chr"), "val") : "";
+    const eEl = findDirectChild(node, "e");
+    const base = cleanLatexString(ommlChildrenToLatex(eEl));
+    return base ? convertAccentToLatex(base, chrVal) : "";
+  }
+
+  if (name === "m") {
+    const rows = findDirectChildren(node, "mr").map((mr) =>
+      findDirectChildren(mr, "e")
+        .map((e) => cleanLatexString(ommlChildrenToLatex(e)) || "\\cdot")
+        .join(" & ")
+    );
+    return rows.length ? ` \\begin{matrix} ${rows.join(" \\\\ ")} \\end{matrix} ` : "";
+  }
+
+  if (name === "eqArr") {
+    const lines = findDirectChildren(node, "e")
+      .map((e) => cleanLatexString(ommlChildrenToLatex(e)))
+      .filter(Boolean);
+    return lines.length ? ` \\begin{matrix} ${lines.join(" \\\\ ")} \\end{matrix} ` : "";
+  }
+
+  // تجاهل عقد الخصائص (rPr, fPr, radPr, ...)
+  if (name.endsWith("Pr")) return "";
+
+  return ommlChildrenToLatex(node);
+}
+
+function ommlChildrenToLatex(el) {
+  if (!el || !el.childNodes) return "";
+  let res = "";
+  for (let i = 0; i < el.childNodes.length; i++) {
+    res += ommlElementToLatex(el.childNodes[i]);
+  }
+  return res;
+}
+
+function wrapMathToken(latex, isDisplay = false, rawFallback = "") {
   const cleaned = cleanLatexString(latex);
-  if (!cleaned) return "";
+  if (!cleaned) {
+    const safeRaw = escapeHtml((rawFallback || "").trim());
+    if (!safeRaw) return "";
+    return `<span class="math-eq-inline math-fallback" dir="ltr" title="تحذير: لم يتم تحويل هذه المعادلة بالكامل">${safeRaw}</span>`;
+  }
   if (isDisplay || cleaned.startsWith("\\begin{matrix}")) {
     return `<div class="math-eq-inline-block" dir="ltr">$$${cleaned}$$</div>`;
   }
   return `<span class="math-eq-inline" dir="ltr">$${cleaned}$</span>`;
 }
 
-function buildOrderedParagraphHtml(pXml) {
-  const tokenRegex =
-    /<m:oMathPara>[\s\S]*?<\/m:oMathPara>|<m:oMath>[\s\S]*?<\/m:oMath>|<w:r\b[^>]*>[\s\S]*?<\/w:r>/g;
-  const tokens = [...pXml.matchAll(tokenRegex)];
-  if (!tokens.length) return null;
+function getRunStyles(rEl) {
+  const rPr = findDirectChild(rEl, "rPr");
+  if (!rPr) return { styleAttr: "", isBold: false, isItalic: false, isUnderline: false };
 
-  let hasMath = false;
-  let hasStyledText = false;
-  let hasAnyContent = false;
-  const parts = [];
+  const styles = [];
+  const colorEl = findDirectChild(rPr, "color");
+  if (colorEl) {
+    const hex = normalizeHexColor(getAttr(colorEl, "val"));
+    if (hex) styles.push(`color:${hex}`);
+  }
 
-  for (const match of tokens) {
-    const raw = match[0];
+  const hlEl = findDirectChild(rPr, "highlight");
+  if (hlEl) {
+    const hlColor = mapWordHighlightColor(getAttr(hlEl, "val"));
+    if (hlColor) styles.push(`background-color:${hlColor};padding:1px 4px;border-radius:3px`);
+  } else {
+    const shdEl = findDirectChild(rPr, "shd");
+    if (shdEl) {
+      const fillColor = normalizeHexColor(getAttr(shdEl, "fill"));
+      if (fillColor) styles.push(`background-color:${fillColor};padding:1px 4px;border-radius:3px`);
+    }
+  }
 
-    if (raw.startsWith("<m:oMathPara>") || raw.startsWith("<m:oMath>")) {
-      const inner = raw
-        .replace(/^<m:oMathPara>|<\/m:oMathPara>$/g, "")
-        .replace(/^<m:oMath>|<\/m:oMath>$/g, "");
-      const latex = convertOmmlNodeToLatex(inner) || extractMathTextNodes(inner);
-      const wrapped = wrapMathToken(latex, raw.startsWith("<m:oMathPara>"));
-      if (wrapped) {
-        hasMath = true;
-        hasAnyContent = true;
-        parts.push(wrapped);
+  return {
+    styleAttr: styles.length ? ` style="${styles.join(";")}"` : "",
+    isBold: Boolean(findDirectChild(rPr, "b")),
+    isItalic: Boolean(findDirectChild(rPr, "i")),
+    isUnderline: Boolean(findDirectChild(rPr, "u"))
+  };
+}
+
+function guessMimeType(target = "") {
+  const ext = target.split(".").pop().toLowerCase();
+  if (ext === "png") return "image/png";
+  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+  if (ext === "gif") return "image/gif";
+  if (ext === "svg") return "image/svg+xml";
+  if (ext === "webp") return "image/webp";
+  return "image/png";
+}
+
+async function loadImageRelationships(zip) {
+  const relMap = {};
+  const relsFile = zip.file("word/_rels/document.xml.rels");
+  if (!relsFile) return relMap;
+
+  const relsXml = await relsFile.async("string");
+  const parser = new DOMParser();
+  const relsDoc = parser.parseFromString(relsXml, "application/xml");
+  const rels = relsDoc.getElementsByTagName("Relationship");
+
+  for (let i = 0; i < rels.length; i++) {
+    const rel = rels[i];
+    const id = rel.getAttribute("Id") || "";
+    const target = rel.getAttribute("Target") || "";
+    const type = rel.getAttribute("Type") || "";
+    if (!id || !target || !type.includes("image")) continue;
+
+    const normalizedPath = target.startsWith("word/")
+      ? target
+      : `word/${target.replace(/^\/+/, "")}`;
+    const mediaFile = zip.file(normalizedPath);
+    if (mediaFile) {
+      const base64 = await mediaFile.async("base64");
+      relMap[id] = `data:${guessMimeType(target)};base64,${base64}`;
+    }
+  }
+  return relMap;
+}
+
+function extractImageRId(el) {
+  if (!el) return "";
+  const all = el.getElementsByTagName("*");
+  for (let i = 0; i < all.length; i++) {
+    const tag = getLocalName(all[i]);
+    if (tag === "blip") {
+      const embed = getAttr(all[i], "embed");
+      if (embed) return embed;
+    }
+    if (tag === "imagedata") {
+      const id = getAttr(all[i], "id");
+      if (id) return id;
+    }
+  }
+  return "";
+}
+
+function convertRunToHtml(rEl, imageMap, stats) {
+  let out = "";
+  const { styleAttr, isBold, isItalic, isUnderline } = getRunStyles(rEl);
+
+  for (let i = 0; i < rEl.childNodes.length; i++) {
+    const child = rEl.childNodes[i];
+    if (child.nodeType !== 1) continue;
+    const tag = getLocalName(child);
+
+    if (tag === "t") {
+      out += escapeHtml(child.textContent || "");
+    } else if (tag === "tab") {
+      out += " &emsp; ";
+    } else if (tag === "br") {
+      out += "<br/>";
+    } else if (tag === "drawing" || tag === "pict") {
+      const rId = extractImageRId(child);
+      if (rId && imageMap[rId]) {
+        stats.images++;
+        out += `<img src="${imageMap[rId]}" alt="شكل هندسي" style="max-width:100%;height:auto;margin:8px auto;display:block" />`;
+      } else {
+        stats.warnings.push("تم العثور على صورة لم يُعثر على ملفها داخل مستند Word.");
       }
-    } else if (raw.startsWith("<w:r")) {
-      const rPrMatch = raw.match(/<w:rPr\b[^>]*>([\s\S]*?)<\/w:rPr>/i);
-      const styleAttr = buildRunStyleAttr(rPrMatch ? rPrMatch[1] : "");
-      const texts = [...raw.matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)]
-        .map((t) => decodeXmlEntities(t[1]))
-        .join("");
-      const hasTab = /<w:tab\b/.test(raw);
-      const hasBreak = /<w:br\b/.test(raw);
-      const combined = texts + (hasTab ? " " : "") + (hasBreak ? "\n" : "");
-      if (combined) {
-        hasAnyContent = true;
-        const escaped = escapeHtml(combined).replace(/\n/g, "<br/>");
-        if (styleAttr && combined.trim()) {
-          hasStyledText = true;
-          parts.push(`<span class="docx-styled-run"${styleAttr}>${escaped}</span>`);
-        } else {
-          parts.push(escaped);
+    }
+  }
+
+  if (!out) return "";
+  if (isBold) out = `<strong>${out}</strong>`;
+  if (isItalic) out = `<em>${out}</em>`;
+  if (isUnderline) out = `<u>${out}</u>`;
+  if (styleAttr) out = `<span class="docx-styled-run"${styleAttr}>${out}</span>`;
+  return out;
+}
+
+function convertParagraphToHtml(pEl, imageMap, stats) {
+  let inner = "";
+  let hasContent = false;
+
+  for (let i = 0; i < pEl.childNodes.length; i++) {
+    const child = pEl.childNodes[i];
+    if (child.nodeType !== 1) continue;
+    const tag = getLocalName(child);
+
+    if (tag === "r") {
+      const rHtml = convertRunToHtml(child, imageMap, stats);
+      if (rHtml) {
+        hasContent = true;
+        inner += rHtml;
+      }
+    } else if (tag === "oMath" || tag === "oMathPara") {
+      stats.equations++;
+      const latex = ommlElementToLatex(child);
+      const rawText = child.textContent || "";
+      if (!cleanLatexString(latex)) {
+        stats.failedEquations++;
+        stats.warnings.push(`معادلة لم يتم تحويلها بالكامل: ${rawText}`);
+      }
+      const wrapped = wrapMathToken(latex, tag === "oMathPara", rawText);
+      if (wrapped) {
+        hasContent = true;
+        inner += wrapped;
+      }
+    } else if (tag === "hyperlink") {
+      for (let j = 0; j < child.childNodes.length; j++) {
+        const sub = child.childNodes[j];
+        if (sub.nodeType === 1 && getLocalName(sub) === "r") {
+          const rHtml = convertRunToHtml(sub, imageMap, stats);
+          if (rHtml) {
+            hasContent = true;
+            inner += rHtml;
+          }
         }
       }
     }
   }
 
-  if (!hasAnyContent) return null;
-
-  const plainText = parts
-    .join("")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  return {
-    html: parts.join(""),
-    plainText,
-    normText: normalizeArabicText(plainText),
-    hasMath,
-    hasStyledText
-  };
+  if (!hasContent) return "";
+  stats.paragraphs++;
+  return `<p dir="rtl">${inner}</p>`;
 }
 
-async function extractOrderedDocxParagraphs(file) {
-  if (typeof window.JSZip === "undefined") return [];
-  const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
-  const docXmlFile = zip.file("word/document.xml");
-  if (!docXmlFile) return [];
+function convertTableToHtml(tblEl, imageMap, stats) {
+  stats.tables++;
+  const rows = findDirectChildren(tblEl, "tr");
+  const rowsHtml = rows
+    .map((tr) => {
+      const cells = findDirectChildren(tr, "tc");
+      const cellsHtml = cells
+        .map((tc) => {
+          const cellParts = [];
+          for (let i = 0; i < tc.childNodes.length; i++) {
+            const ch = tc.childNodes[i];
+            if (ch.nodeType !== 1) continue;
+            const tag = getLocalName(ch);
+            if (tag === "p") {
+              const pHtml = convertParagraphToHtml(ch, imageMap, stats);
+              if (pHtml) cellParts.push(pHtml);
+            } else if (tag === "tbl") {
+              cellParts.push(convertTableToHtml(ch, imageMap, stats));
+            }
+          }
+          return `<td style="border:1px solid #cbd5e1;padding:6px 10px;vertical-align:top">${cellParts.join("")}</td>`;
+        })
+        .join("");
+      return `<tr>${cellsHtml}</tr>`;
+    })
+    .join("");
 
-  const xmlText = await docXmlFile.async("string");
-  const paragraphs = [...xmlText.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)];
-  const ordered = [];
-
-  for (const pMatch of paragraphs) {
-    const built = buildOrderedParagraphHtml(pMatch[1]);
-    if (built && built.html.trim()) {
-      ordered.push(built);
-    }
-  }
-
-  return ordered;
-}
-
-function repairRawLatexInHtmlString(htmlStr = "") {
-  const temp = document.createElement("div");
-  temp.innerHTML = htmlStr;
-
-  const walker = document.createTreeWalker(temp, NodeFilter.SHOW_TEXT);
-  const textNodes = [];
-  let node;
-  while ((node = walker.nextNode())) {
-    if (node.nodeValue && node.nodeValue.trim()) {
-      textNodes.push(node);
-    }
-  }
-
-  const exprRegex =
-    /(\\?(?:frac|sqrt(?:\[[^\]]*\])?|widehat|acute|overline|tilde|dot|left[a-zA-Z()\[\]{|.]*|right[a-zA-Z()\[\]{|.]*|sin|cos|tan|Rightarrow|Leftrightarrow|perp|parallel)\s*(?:\{[^{}]*\})+)/g;
-
-  for (const tn of textNodes) {
-    const parentTag = tn.parentElement?.tagName || "";
-    if (parentTag === "SCRIPT" || parentTag === "STYLE") continue;
-    const parentText = tn.parentElement?.textContent || "";
-    if (parentText.includes("$")) continue;
-
-    const val = tn.nodeValue;
-    if (!exprRegex.test(val)) continue;
-    exprRegex.lastIndex = 0;
-
-    const frag = document.createDocumentFragment();
-    let lastIdx = 0;
-    let m;
-    while ((m = exprRegex.exec(val)) !== null) {
-      if (m.index > lastIdx) {
-        frag.appendChild(document.createTextNode(val.slice(lastIdx, m.index)));
-      }
-      const cleanedExpr = cleanLatexString(m[0]);
-      if (cleanedExpr) {
-        const span = document.createElement("span");
-        span.className = "math-eq-inline";
-        span.setAttribute("dir", "ltr");
-        span.textContent = `$${cleanedExpr}$`;
-        frag.appendChild(span);
-      } else {
-        frag.appendChild(document.createTextNode(m[0]));
-      }
-      lastIdx = m.index + m[0].length;
-    }
-    if (lastIdx < val.length) {
-      frag.appendChild(document.createTextNode(val.slice(lastIdx)));
-    }
-    tn.parentNode.replaceChild(frag, tn);
-  }
-
-  return temp.innerHTML;
+  return `<table style="width:100%;border-collapse:collapse;margin:12px 0" dir="rtl">${rowsHtml}</table>`;
 }
 
 export async function convertDocxFileToHtml(file) {
   if (!file) return "";
-  if (typeof window.mammoth === "undefined") {
-    throw new Error("مكتبة قراءة ملفات Word غير متوفرة حالياً.");
-  }
 
-  const arrayBuffer = await file.arrayBuffer();
-  const result = await window.mammoth.convertToHtml({ arrayBuffer });
-  const container = document.createElement("div");
-  container.innerHTML = result.value || "";
+  if (typeof window.JSZip !== "undefined") {
+    const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
+    const docXmlFile = zip.file("word/document.xml");
+    if (!docXmlFile) {
+      throw new Error("ملف Word غير صالح (لا يحتوي على word/document.xml).");
+    }
 
-  const orderedDocxParagraphs = await extractOrderedDocxParagraphs(file);
-  const htmlBlocks = [...container.querySelectorAll("p, li, h1, h2, h3, h4, td, th")];
-  const usedIndices = new Set();
+    const imageMap = await loadImageRelationships(zip);
+    const xmlText = await docXmlFile.async("string");
+    const parser = new DOMParser();
+    const xmlDoc = parser.parseFromString(xmlText, "application/xml");
+    const parseErr = xmlDoc.getElementsByTagName("parsererror");
+    if (parseErr && parseErr.length > 0) {
+      throw new Error("تعذر تحليل بنية XML داخل ملف Word.");
+    }
 
-  for (const blockEl of htmlBlocks) {
-    const normBlock = normalizeArabicText(blockEl.textContent || "");
-    if (!normBlock) continue;
+    const body = xmlDoc.getElementsByTagName("w:body")[0] || xmlDoc.documentElement;
+    const stats = {
+      paragraphs: 0,
+      equations: 0,
+      failedEquations: 0,
+      images: 0,
+      tables: 0,
+      warnings: []
+    };
 
-    const matchIdx = orderedDocxParagraphs.findIndex((item, idx) => {
-      if (usedIndices.has(idx) || !item.normText) return false;
-      const wordsBlock = normBlock.split(" ").filter(Boolean);
-      const wordsDoc = item.normText.split(" ").filter(Boolean);
-      const commonWords = wordsBlock.filter((w) => w.length >= 2 && wordsDoc.includes(w));
-      return (
-        normBlock === item.normText ||
-        (normBlock.length >= 12 && item.normText.length >= 12 && (normBlock.includes(item.normText) || item.normText.includes(normBlock))) ||
-        commonWords.length >= Math.min(3, Math.max(1, Math.min(wordsBlock.length, wordsDoc.length)))
-      );
-    });
+    const outputParts = [];
+    for (let i = 0; i < body.childNodes.length; i++) {
+      const node = body.childNodes[i];
+      if (node.nodeType !== 1) continue;
+      const tag = getLocalName(node);
 
-    if (matchIdx !== -1) {
-      usedIndices.add(matchIdx);
-      if (orderedDocxParagraphs[matchIdx].hasMath || orderedDocxParagraphs[matchIdx].hasStyledText) {
-        blockEl.innerHTML = `<span dir="rtl">${orderedDocxParagraphs[matchIdx].html}</span>`;
+      if (tag === "p") {
+        const pHtml = convertParagraphToHtml(node, imageMap, stats);
+        if (pHtml) outputParts.push(pHtml);
+      } else if (tag === "tbl") {
+        outputParts.push(convertTableToHtml(node, imageMap, stats));
+      } else if (tag === "oMathPara" || tag === "oMath") {
+        stats.equations++;
+        const latex = ommlElementToLatex(node);
+        const rawText = node.textContent || "";
+        if (!cleanLatexString(latex)) {
+          stats.failedEquations++;
+          stats.warnings.push(`معادلة لم يتم تحويلها بالكامل: ${rawText}`);
+        }
+        outputParts.push(wrapMathToken(latex, true, rawText));
       }
     }
+
+    console.info("تقرير التحقق من استيراد Word:", stats);
+    if (stats.warnings.length > 0) {
+      console.warn("تحذيرات استيراد Word:", stats.warnings);
+    }
+
+    return `<div class="math-rtl-doc" dir="rtl">${outputParts.join("\n")}</div>`;
   }
 
-  const existingNormAll = normalizeArabicText(container.textContent || "");
+  // خيار احتياطي فقط إذا لم تتوفر مكتبة JSZip
+  if (typeof window.mammoth !== "undefined") {
+    const result = await window.mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+    return `<div class="math-rtl-doc" dir="rtl">${result.value || ""}</div>`;
+  }
 
-  orderedDocxParagraphs.forEach((item, idx) => {
-    if (usedIndices.has(idx)) return;
-    if (item.normText && existingNormAll.includes(item.normText) && !item.hasMath && !item.hasStyledText) {
-      return;
-    }
-    const p = document.createElement("p");
-    p.setAttribute("dir", "rtl");
-    p.innerHTML = item.html;
-    container.appendChild(p);
-  });
-
-  const finalHtml = repairRawLatexInHtmlString(container.innerHTML);
-  return `<div class="math-rtl-doc" dir="rtl">${finalHtml}</div>`;
+  throw new Error("مكتبات قراءة ملفات Word غير متوفرة حالياً.");
 }
 
 export async function renderMath(element = null) {

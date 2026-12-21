@@ -521,4 +521,3 @@ export async function renderMath(element = null) {
     console.warn("تنبيه MathJax:", err);
   }
 }
-```[cite: 6, 9]

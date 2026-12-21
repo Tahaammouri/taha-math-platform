@@ -10,7 +10,7 @@ function decodeXmlEntities(str = "") {
 }
 
 function escapeHtml(str = "") {
-  return str
+  return String(str || "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -18,7 +18,7 @@ function escapeHtml(str = "") {
 }
 
 function normalizeArabicText(str = "") {
-  return str
+  return String(str || "")
     .replace(/[\u064B-\u065F\u0670\u0300-\u036F]/g, "")
     .replace(/[إأآا]/g, "ا")
     .replace(/ى/g, "ي")
@@ -74,29 +74,22 @@ function buildRunStyleAttr(rPrXml = "") {
   const colorMatch = rPrXml.match(/<w:color\b[^>]*w:val="([^"]*)"/i);
   if (colorMatch) {
     const hexColor = normalizeHexColor(colorMatch[1]);
-    if (hexColor) {
-      styles.push(`color:${hexColor}`);
-    }
+    if (hexColor) styles.push(`color:${hexColor}`);
   }
 
   const highlightMatch = rPrXml.match(/<w:highlight\b[^>]*w:val="([^"]*)"/i);
   if (highlightMatch) {
     const hlColor = mapWordHighlightColor(highlightMatch[1]);
-    if (hlColor) {
-      styles.push(`background-color:${hlColor};padding:1px 4px;border-radius:3px`);
-    }
+    if (hlColor) styles.push(`background-color:${hlColor};padding:1px 4px;border-radius:3px`);
   } else {
     const shdMatch = rPrXml.match(/<w:shd\b[^>]*w:fill="([^"]*)"/i);
     if (shdMatch) {
       const fillColor = normalizeHexColor(shdMatch[1]);
-      if (fillColor) {
-        styles.push(`background-color:${fillColor};padding:1px 4px;border-radius:3px`);
-      }
+      if (fillColor) styles.push(`background-color:${fillColor};padding:1px 4px;border-radius:3px`);
     }
   }
 
-  if (!styles.length) return "";
-  return ` style="${styles.join(";")}"`;
+  return styles.length ? ` style="${styles.join(";")}"` : "";
 }
 
 function cleanLatexString(latex = "") {
@@ -105,6 +98,8 @@ function cleanLatexString(latex = "") {
     .replace(/\\textbackslash\b/gi, " ")
     .replace(/⇒/g, " \\Rightarrow ")
     .replace(/⇔/g, " \\Leftrightarrow ")
+    .replace(/×/g, " \\times ")
+    .replace(/÷/g, " \\div ")
     .replace(/∥/g, " \\parallel ")
     .replace(/⊥/g, " \\perp ")
     .replace(/\s+/g, " ")
@@ -130,40 +125,17 @@ function mapDelimiterChar(chr = "") {
   const clean = decodeXmlEntities(chr).trim();
   if (!clean) return "";
   if (clean === "{" || clean === "}") return `\\${clean}`;
-  if (clean === "[" || clean === "]") return clean;
-  if (clean === "(" || clean === ")") return clean;
-  if (clean === "|") return "|";
+  if (["[", "]", "(", ")", "|"].includes(clean)) return clean;
   return clean;
 }
 
 function convertAccentToLatex(base, rawChr) {
   const accChr = decodeXmlEntities(rawChr || "").trim();
-
-  const acuteChars = new Set([
-    "´",
-    "́",
-    "′",
-    "׳",
-    "\u00B4",
-    "\u0301",
-    "\u2032",
-    "\u02CA",
-    "\u02B9"
-  ]);
-  if (acuteChars.has(accChr)) {
-    return ` \\acute{${base}} `;
-  }
-
-  if (accChr === "̄" || accChr === "¯" || accChr === "‾" || accChr === "\u0304" || accChr === "\u00AF") {
-    return ` \\overline{${base}} `;
-  }
-  if (accChr === "̃" || accChr === "~" || accChr === "\u0303" || accChr === "\u02DC") {
-    return ` \\tilde{${base}} `;
-  }
-  if (accChr === "̇" || accChr === "\u0307") {
-    return ` \\dot{${base}} `;
-  }
-
+  const acuteChars = new Set(["´", "́", "′", "׳", "\u00B4", "\u0301", "\u2032", "\u02CA", "\u02B9"]);
+  if (acuteChars.has(accChr)) return ` \\acute{${base}} `;
+  if (["̄", "¯", "‾", "\u0304", "\u00AF"].includes(accChr)) return ` \\overline{${base}} `;
+  if (["̃", "~", "\u0303", "\u02DC"].includes(accChr)) return ` \\tilde{${base}} `;
+  if (["̇", "\u0307"].includes(accChr)) return ` \\dot{${base}} `;
   return ` \\widehat{${base}} `;
 }
 
@@ -174,8 +146,7 @@ function convertOmmlNodeToLatex(ommlXml) {
     const chrMatch = accBody.match(/<m:chr\b[^>]*m:val="([^"]*)"/i);
     const eMatch = accBody.match(/<m:e>([\s\S]*?)<\/m:e>/i);
     const base = cleanLatexString(convertOmmlNodeToLatex(eMatch ? eMatch[1] : ""));
-    if (!base) return "";
-    return convertAccentToLatex(base, chrMatch ? chrMatch[1] : "");
+    return base ? convertAccentToLatex(base, chrMatch ? chrMatch[1] : "") : "";
   });
 
   out = out.replace(/<m:m>([\s\S]*?)<\/m:m>/g, (_, matrixBody) => {
@@ -195,11 +166,8 @@ function convertOmmlNodeToLatex(ommlXml) {
   out = out.replace(/<m:eqArr>([\s\S]*?)<\/m:eqArr>/g, (_, eqArrBody) => {
     const items = [...eqArrBody.matchAll(/<m:e>([\s\S]*?)<\/m:e>/g)];
     if (!items.length) return "";
-    const lines = items
-      .map((item) => cleanLatexString(convertOmmlNodeToLatex(item[1])))
-      .filter(Boolean)
-      .join(" \\\\ ");
-    return ` \\begin{matrix} ${lines} \\end{matrix} `;
+    const lines = items.map((item) => cleanLatexString(convertOmmlNodeToLatex(item[1]))).filter(Boolean);
+    return lines.length ? ` \\begin{matrix} ${lines.join(" \\\\ ")} \\end{matrix} ` : "";
   });
 
   out = out.replace(/<m:f>([\s\S]*?)<\/m:f>/g, (_, body) => {
@@ -245,9 +213,7 @@ function convertOmmlNodeToLatex(ommlXml) {
       .join(" , ");
 
     if (!innerItems) return "";
-    const leftExpr = leftDelim ? `\\left${leftDelim}` : "\\left.";
-    const rightExpr = rightDelim ? `\\right${rightDelim}` : "\\right.";
-    return ` ${leftExpr} ${innerItems} ${rightExpr} `;
+    return ` ${leftDelim ? `\\left${leftDelim}` : "\\left."} ${innerItems} ${rightDelim ? `\\right${rightDelim}` : "\\right."} `;
   });
 
   out = out.replace(/<[^>]+>/g, " ");
@@ -258,19 +224,65 @@ function wrapMathToken(latex, isDisplay = false) {
   const cleaned = cleanLatexString(latex);
   if (!cleaned) return "";
   if (isDisplay || cleaned.startsWith("\\begin{matrix}")) {
-    return `<div class="math-eq-inline-block" dir="ltr">$$${cleaned}$$</div>`;
+    return `<span class="math-eq-inline" dir="ltr">$$${cleaned}$$</span>`;
   }
   return `<span class="math-eq-inline" dir="ltr">$${cleaned}$</span>`;
 }
 
-function buildOrderedParagraphHtml(pXml) {
+function guessMimeFromTarget(target = "") {
+  const lower = target.toLowerCase();
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+  if (lower.endsWith(".gif")) return "image/gif";
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".svg")) return "image/svg+xml";
+  return "application/octet-stream";
+}
+
+async function loadDocxMediaMap(zip) {
+  const mediaMap = new Map();
+  try {
+    const relsFile = zip.file("word/_rels/document.xml.rels");
+    if (!relsFile) return mediaMap;
+
+    const relsXml = await relsFile.async("string");
+    const relMatches = [...relsXml.matchAll(/<Relationship\b[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"[^>]*>/g)];
+
+    for (const [, rId, target] of relMatches) {
+      if (target.startsWith("http://") || target.startsWith("https://")) continue;
+      const cleanTarget = target.replace(/^\/+/, "").replace(/^(\.\.\/)+/, "");
+      const zipPath = cleanTarget.startsWith("word/") ? cleanTarget : `word/${cleanTarget}`;
+      const fileEntry = zip.file(zipPath) || zip.file(cleanTarget);
+      if (!fileEntry) continue;
+      const base64 = await fileEntry.async("base64");
+      mediaMap.set(rId, `data:${guessMimeFromTarget(zipPath)};base64,${base64}`);
+    }
+  } catch {
+    // تجاهل أخطاء الوسائط دون تعطيل الاستيراد
+  }
+  return mediaMap;
+}
+
+function extractInlineImagesHtml(pXml, mediaMap) {
+  const imgs = [];
+  const blipMatches = [...pXml.matchAll(/<a:blip\b[^>]*r:embed="([^"]+)"[^>]*>/g)];
+  for (const [, rId] of blipMatches) {
+    const src = mediaMap.get(rId);
+    if (src) {
+      imgs.push(`<img src="${src}" alt="شكل هندسي" class="docx-inline-img" />`);
+    }
+  }
+  return imgs;
+}
+
+function buildOrderedParagraphHtml(pXml, mediaMap = new Map()) {
   const tokenRegex =
     /<m:oMathPara>[\s\S]*?<\/m:oMathPara>|<m:oMath>[\s\S]*?<\/m:oMath>|<w:r\b[^>]*>[\s\S]*?<\/w:r>/g;
   const tokens = [...pXml.matchAll(tokenRegex)];
-  if (!tokens.length) return null;
 
   let hasMath = false;
   let hasStyledText = false;
+  let hasImage = false;
   let hasAnyContent = false;
   const parts = [];
 
@@ -307,13 +319,26 @@ function buildOrderedParagraphHtml(pXml) {
           parts.push(escaped);
         }
       }
+
+      const runImgs = extractInlineImagesHtml(raw, mediaMap);
+      if (runImgs.length) {
+        hasImage = true;
+        hasAnyContent = true;
+        parts.push(...runImgs);
+      }
     }
   }
 
-  if (!hasAnyContent) return null;
+  if (!hasAnyContent) {
+    const extraImgs = extractInlineImagesHtml(pXml, mediaMap);
+    if (!extraImgs.length) return null;
+    parts.push(...extraImgs);
+    hasImage = true;
+  }
 
   const plainText = parts
     .join("")
+    .replace(/<img[^>]*>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -323,24 +348,67 @@ function buildOrderedParagraphHtml(pXml) {
     plainText,
     normText: normalizeArabicText(plainText),
     hasMath,
-    hasStyledText
+    hasStyledText,
+    hasImage
   };
 }
 
-async function extractOrderedDocxParagraphs(file) {
+async function extractOrderedDocxBlocks(file) {
   if (typeof window.JSZip === "undefined") return [];
   const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
   const docXmlFile = zip.file("word/document.xml");
   if (!docXmlFile) return [];
 
+  const mediaMap = await loadDocxMediaMap(zip);
   const xmlText = await docXmlFile.async("string");
-  const paragraphs = [...xmlText.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)];
+  const bodyMatch = xmlText.match(/<w:body\b[^>]*>([\s\S]*?)<\/w:body>/);
+  const bodyXml = bodyMatch ? bodyMatch[1] : xmlText;
+
+  const blockRegex = /<w:tbl\b[^>]*>[\s\S]*?<\/w:tbl>|<w:p\b[^>]*>[\s\S]*?<\/w:p>/g;
+  const blocks = [...bodyXml.matchAll(blockRegex)];
   const ordered = [];
 
-  for (const pMatch of paragraphs) {
-    const built = buildOrderedParagraphHtml(pMatch[1]);
-    if (built && built.html.trim()) {
-      ordered.push(built);
+  for (const bMatch of blocks) {
+    const rawBlock = bMatch[0];
+    if (rawBlock.startsWith("<w:tbl")) {
+      const rows = [...rawBlock.matchAll(/<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g)];
+      const rowHtmls = [];
+      const rowTexts = [];
+
+      for (const rMatch of rows) {
+        const cells = [...rMatch[1].matchAll(/<w:tc\b[^>]*>([\s\S]*?)<\/w:tc>/g)];
+        const cellItems = [];
+        for (const cMatch of cells) {
+          const cellPs = [...cMatch[1].matchAll(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)]
+            .map((p) => buildOrderedParagraphHtml(p[0], mediaMap))
+            .filter((x) => x && x.html.trim());
+          if (cellPs.length) {
+            cellItems.push(cellPs.map((x) => x.html).join("<br/>"));
+            rowTexts.push(cellPs.map((x) => x.plainText).join(" "));
+          }
+        }
+        if (cellItems.length) {
+          rowHtmls.push(`<div class="docx-table-row">${cellItems.join(" | ")}</div>`);
+        }
+      }
+
+      if (rowHtmls.length) {
+        const plainText = rowTexts.join(" ").replace(/\s+/g, " ").trim();
+        ordered.push({
+          html: `<div class="docx-table-block">${rowHtmls.join("")}</div>`,
+          plainText,
+          normText: normalizeArabicText(plainText),
+          hasMath: rowHtmls.some((h) => h.includes("math-eq-inline")),
+          hasStyledText: rowHtmls.some((h) => h.includes("docx-styled-run")),
+          hasImage: rowHtmls.some((h) => h.includes("<img")),
+          isTable: true
+        });
+      }
+    } else {
+      const built = buildOrderedParagraphHtml(rawBlock, mediaMap);
+      if (built && built.html.trim()) {
+        ordered.push({ ...built, isTable: false });
+      }
     }
   }
 
@@ -355,9 +423,7 @@ function repairRawLatexInHtmlString(htmlStr = "") {
   const textNodes = [];
   let node;
   while ((node = walker.nextNode())) {
-    if (node.nodeValue && node.nodeValue.trim()) {
-      textNodes.push(node);
-    }
+    if (node.nodeValue && node.nodeValue.trim()) textNodes.push(node);
   }
 
   const exprRegex =
@@ -377,9 +443,7 @@ function repairRawLatexInHtmlString(htmlStr = "") {
     let lastIdx = 0;
     let m;
     while ((m = exprRegex.exec(val)) !== null) {
-      if (m.index > lastIdx) {
-        frag.appendChild(document.createTextNode(val.slice(lastIdx, m.index)));
-      }
+      if (m.index > lastIdx) frag.appendChild(document.createTextNode(val.slice(lastIdx, m.index)));
       const cleanedExpr = cleanLatexString(m[0]);
       if (cleanedExpr) {
         const span = document.createElement("span");
@@ -392,9 +456,7 @@ function repairRawLatexInHtmlString(htmlStr = "") {
       }
       lastIdx = m.index + m[0].length;
     }
-    if (lastIdx < val.length) {
-      frag.appendChild(document.createTextNode(val.slice(lastIdx)));
-    }
+    if (lastIdx < val.length) frag.appendChild(document.createTextNode(val.slice(lastIdx)));
     tn.parentNode.replaceChild(frag, tn);
   }
 
@@ -412,46 +474,31 @@ export async function convertDocxFileToHtml(file) {
   const container = document.createElement("div");
   container.innerHTML = result.value || "";
 
-  const orderedDocxParagraphs = await extractOrderedDocxParagraphs(file);
-  const htmlBlocks = [...container.querySelectorAll("p, li, h1, h2, h3, h4, td, th")];
-  const usedIndices = new Set();
-
-  for (const blockEl of htmlBlocks) {
-    const normBlock = normalizeArabicText(blockEl.textContent || "");
-    if (!normBlock) continue;
-
-    const matchIdx = orderedDocxParagraphs.findIndex((item, idx) => {
-      if (usedIndices.has(idx) || !item.normText) return false;
-      const wordsBlock = normBlock.split(" ").filter(Boolean);
-      const wordsDoc = item.normText.split(" ").filter(Boolean);
-      const commonWords = wordsBlock.filter((w) => w.length >= 2 && wordsDoc.includes(w));
-      return (
-        normBlock === item.normText ||
-        (normBlock.length >= 12 && item.normText.length >= 12 && (normBlock.includes(item.normText) || item.normText.includes(normBlock))) ||
-        commonWords.length >= Math.min(3, Math.max(1, Math.min(wordsBlock.length, wordsDoc.length)))
-      );
-    });
-
-    if (matchIdx !== -1) {
-      usedIndices.add(matchIdx);
-      if (orderedDocxParagraphs[matchIdx].hasMath || orderedDocxParagraphs[matchIdx].hasStyledText) {
-        blockEl.innerHTML = `<span dir="rtl">${orderedDocxParagraphs[matchIdx].html}</span>`;
-      }
-    }
+  let orderedBlocks = [];
+  try {
+    orderedBlocks = await extractOrderedDocxBlocks(file);
+  } catch {
+    orderedBlocks = [];
   }
 
-  const existingNormAll = normalizeArabicText(container.textContent || "");
-
-  orderedDocxParagraphs.forEach((item, idx) => {
-    if (usedIndices.has(idx)) return;
-    if (item.normText && existingNormAll.includes(item.normText) && !item.hasMath && !item.hasStyledText) {
-      return;
+  if (orderedBlocks.length) {
+    const rebuilt = document.createElement("div");
+    for (const block of orderedBlocks) {
+      if (block.isTable) {
+        const div = document.createElement("div");
+        div.setAttribute("dir", "rtl");
+        div.innerHTML = block.html;
+        rebuilt.appendChild(div);
+      } else {
+        const p = document.createElement("p");
+        p.setAttribute("dir", "rtl");
+        p.innerHTML = block.html;
+        rebuilt.appendChild(p);
+      }
     }
-    const p = document.createElement("p");
-    p.setAttribute("dir", "rtl");
-    p.innerHTML = item.html;
-    container.appendChild(p);
-  });
+    const finalHtml = repairRawLatexInHtmlString(rebuilt.innerHTML);
+    return `<div class="math-rtl-doc" dir="rtl">${finalHtml}</div>`;
+  }
 
   const finalHtml = repairRawLatexInHtmlString(container.innerHTML);
   return `<div class="math-rtl-doc" dir="rtl">${finalHtml}</div>`;
@@ -459,7 +506,6 @@ export async function convertDocxFileToHtml(file) {
 
 export async function renderMath(element = null) {
   if (!window.MathJax) return;
-
   try {
     if (typeof window.MathJax.typesetPromise === "function") {
       if (element) {
@@ -475,3 +521,138 @@ export async function renderMath(element = null) {
     console.warn("تنبيه MathJax:", err);
   }
 }
+```[cite: 6]
+
+---
+
+### 2. ملف `index.html`
+
+```html
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منصة الأستاذ طه للرياضيات — واجهة الطلاب</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>منصة الأستاذ طه للرياضيات</h1>
+    <div class="topbar-actions">
+      <span id="studentBadge" class="badge hidden"></span>
+      <a id="adminLink" href="admin.html" class="btn btn-accent btn-sm hidden">لوحة الإدارة</a>
+      <button id="logoutBtn" class="btn btn-secondary btn-sm hidden">تسجيل الخروج</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="statusBox" class="status-msg"></div>
+
+    <!-- قسم الدخول والتسجيل -->
+    <section id="authSection" class="card grid-2">
+      <div>
+        <h2>تسجيل الدخول</h2>
+        <label for="loginEmail">البريد الإلكتروني</label>
+        <input type="email" id="loginEmail" placeholder="student@example.com" />
+        <label for="loginPassword">كلمة المرور</label>
+        <input type="password" id="loginPassword" placeholder="********" />
+        <button id="loginBtn" class="btn">دخول</button>
+      </div>
+
+      <div>
+        <h2>إنشاء حساب طالب جديد</h2>
+        <label for="regName">الاسم الكامل</label>
+        <input type="text" id="regName" placeholder="الاسم الثلاثي" />
+        <label for="regGrade">الصف الدراسي</label>
+        <select id="regGrade">
+          <option value="grade_7">الصف السابع الأساسي</option>
+          <option value="grade_8">الصف الثامن الأساسي</option>
+          <option value="grade_9">الصف التاسع الأساسي</option>
+        </select>
+        <label for="regEmail">البريد الإلكتروني</label>
+        <input type="email" id="regEmail" />
+        <label for="regPassword">كلمة المرور (6 أحرف فأكثر)</label>
+        <input type="password" id="regPassword" />
+        <button id="registerBtn" class="btn btn-accent">إرسال طلب التسجيل</button>
+      </div>
+    </section>
+
+    <!-- بانتظار موافقة الإدارة -->
+    <section id="pendingSection" class="card hidden">
+      <h2>حسابك بانتظار موافقة الإدارة</h2>
+      <p>تم استلام طلب تسجيلك بنجاح. سيقوم الأستاذ طه بتفعيل حسابك قريباً.</p>
+    </section>
+
+    <!-- المحتوى التعليمي للطالب -->
+    <section id="learningSection" class="hidden">
+      <nav id="breadcrumbBar" class="card" aria-label="مسار التنقل" style="padding:12px 16px;font-weight:600">
+        الصف ← الكتاب ← الوحدة ← الدرس
+      </nav>
+
+      <div class="card grid-4">
+        <div>
+          <label for="gradeSelect">1. الصف الدراسي</label>
+          <select id="gradeSelect"></select>
+        </div>
+        <div>
+          <label for="bookSelect">2. الكتاب</label>
+          <select id="bookSelect"></select>
+        </div>
+        <div>
+          <label for="unitSelect">3. الوحدة</label>
+          <select id="unitSelect"></select>
+        </div>
+        <div>
+          <label for="lessonSelect">4. الدرس</label>
+          <select id="lessonSelect"></select>
+        </div>
+      </div>
+
+      <div id="lessonViewer" class="card hidden">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+          <div>
+            <h2 id="lessonTitle" style="margin-bottom:4px"></h2>
+            <span id="lessonBookBadge" class="badge"></span>
+          </div>
+        </div>
+
+        <!-- زر الانتقال إلى اختبار الدرس أعلى المحتوى مباشرة -->
+        <div style="margin:14px 0 18px">
+          <button id="goToQuizBtn" type="button" class="btn btn-accent">
+            📝 الانتقال إلى اختبار الدرس
+          </button>
+        </div>
+
+        <h3>شرح الدرس</h3>
+        <div id="lessonExplanation" class="lesson-content"></div>
+
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:18px">
+          <button id="backToUnitBtn" type="button" class="btn btn-secondary btn-sm">العودة إلى الوحدة</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="prevLessonBtn" type="button" class="btn btn-sm">الدرس السابق</button>
+            <button id="nextLessonBtn" type="button" class="btn btn-sm">الدرس التالي</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="quizSection" class="card hidden">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
+          <h3 id="quizHeading" style="margin:0">اختبار الدرس</h3>
+          <button id="backToLessonBtn" type="button" class="btn btn-secondary btn-sm">العودة إلى الدرس</button>
+        </div>
+        <div id="quizRunner"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/student-app.js"></script>
+</body>
+</html>

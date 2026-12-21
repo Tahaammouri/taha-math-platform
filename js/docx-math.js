@@ -521,3 +521,138 @@ export async function renderMath(element = null) {
     console.warn("تنبيه MathJax:", err);
   }
 }
+```[cite: 6]
+
+---
+
+### 2. ملف `index.html`
+
+```html
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منصة الأستاذ طه للرياضيات — واجهة الطلاب</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>منصة الأستاذ طه للرياضيات</h1>
+    <div class="topbar-actions">
+      <span id="studentBadge" class="badge hidden"></span>
+      <a id="adminLink" href="admin.html" class="btn btn-accent btn-sm hidden">لوحة الإدارة</a>
+      <button id="logoutBtn" class="btn btn-secondary btn-sm hidden">تسجيل الخروج</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="statusBox" class="status-msg"></div>
+
+    <!-- قسم الدخول والتسجيل -->
+    <section id="authSection" class="card grid-2">
+      <div>
+        <h2>تسجيل الدخول</h2>
+        <label for="loginEmail">البريد الإلكتروني</label>
+        <input type="email" id="loginEmail" placeholder="student@example.com" />
+        <label for="loginPassword">كلمة المرور</label>
+        <input type="password" id="loginPassword" placeholder="********" />
+        <button id="loginBtn" class="btn">دخول</button>
+      </div>
+
+      <div>
+        <h2>إنشاء حساب طالب جديد</h2>
+        <label for="regName">الاسم الكامل</label>
+        <input type="text" id="regName" placeholder="الاسم الثلاثي" />
+        <label for="regGrade">الصف الدراسي</label>
+        <select id="regGrade">
+          <option value="grade_7">الصف السابع الأساسي</option>
+          <option value="grade_8">الصف الثامن الأساسي</option>
+          <option value="grade_9">الصف التاسع الأساسي</option>
+        </select>
+        <label for="regEmail">البريد الإلكتروني</label>
+        <input type="email" id="regEmail" />
+        <label for="regPassword">كلمة المرور (6 أحرف فأكثر)</label>
+        <input type="password" id="regPassword" />
+        <button id="registerBtn" class="btn btn-accent">إرسال طلب التسجيل</button>
+      </div>
+    </section>
+
+    <!-- بانتظار موافقة الإدارة -->
+    <section id="pendingSection" class="card hidden">
+      <h2>حسابك بانتظار موافقة الإدارة</h2>
+      <p>تم استلام طلب تسجيلك بنجاح. سيقوم الأستاذ طه بتفعيل حسابك قريباً.</p>
+    </section>
+
+    <!-- المحتوى التعليمي للطالب -->
+    <section id="learningSection" class="hidden">
+      <nav id="breadcrumbBar" class="card" aria-label="مسار التنقل" style="padding:12px 16px;font-weight:600">
+        الصف ← الكتاب ← الوحدة ← الدرس
+      </nav>
+
+      <div class="card grid-4">
+        <div>
+          <label for="gradeSelect">1. الصف الدراسي</label>
+          <select id="gradeSelect"></select>
+        </div>
+        <div>
+          <label for="bookSelect">2. الكتاب</label>
+          <select id="bookSelect"></select>
+        </div>
+        <div>
+          <label for="unitSelect">3. الوحدة</label>
+          <select id="unitSelect"></select>
+        </div>
+        <div>
+          <label for="lessonSelect">4. الدرس</label>
+          <select id="lessonSelect"></select>
+        </div>
+      </div>
+
+      <div id="lessonViewer" class="card hidden">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+          <div>
+            <h2 id="lessonTitle" style="margin-bottom:4px"></h2>
+            <span id="lessonBookBadge" class="badge"></span>
+          </div>
+        </div>
+
+        <!-- زر الانتقال إلى اختبار الدرس أعلى المحتوى مباشرة -->
+        <div style="margin:14px 0 18px">
+          <button id="goToQuizBtn" type="button" class="btn btn-accent">
+            📝 الانتقال إلى اختبار الدرس
+          </button>
+        </div>
+
+        <h3>شرح الدرس</h3>
+        <div id="lessonExplanation" class="lesson-content"></div>
+
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:18px">
+          <button id="backToUnitBtn" type="button" class="btn btn-secondary btn-sm">العودة إلى الوحدة</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="prevLessonBtn" type="button" class="btn btn-sm">الدرس السابق</button>
+            <button id="nextLessonBtn" type="button" class="btn btn-sm">الدرس التالي</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="quizSection" class="card hidden">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
+          <h3 id="quizHeading" style="margin:0">اختبار الدرس</h3>
+          <button id="backToLessonBtn" type="button" class="btn btn-secondary btn-sm">العودة إلى الدرس</button>
+        </div>
+        <div id="quizRunner"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/student-app.js"></script>
+</body>
+</html>

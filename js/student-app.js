@@ -61,9 +61,16 @@ function updateBreadcrumb(lessonTitle = "") {
   if (!els.breadcrumbBar) return;
   const gName = currentGrades.find((g) => g.id === els.gradeSelect?.value)?.name || "الصف";
   const bObj = currentBooks.find((b) => b.id === els.bookSelect?.value);
-  const bName = bObj?.title || (els.bookSelect?.value === "legacy_جبر" ? "جبر" : els.bookSelect?.value === "legacy_هندسة" ? "هندسة" : "الكتاب");
+  const bName =
+    bObj?.title ||
+    (els.bookSelect?.value === "legacy_جبر"
+      ? "جبر"
+      : els.bookSelect?.value === "legacy_هندسة"
+      ? "هندسة"
+      : "الكتاب");
   const uName = currentUnits.find((u) => u.id === els.unitSelect?.value)?.title || "الوحدة";
-  const lName = lessonTitle || currentLessons.find((l) => l.id === els.lessonSelect?.value)?.title || "الدرس";
+  const lName =
+    lessonTitle || currentLessons.find((l) => l.id === els.lessonSelect?.value)?.title || "الدرس";
   els.breadcrumbBar.textContent = `${gName} ← ${bName} ← ${uName} ← ${lName}`;
 }
 
@@ -82,6 +89,7 @@ function clearStatus() {
 els.loginBtn?.addEventListener("click", async () => {
   clearStatus();
   try {
+    showStatus("جاري تسجيل الدخول...", "info");
     await loginUser(els.loginEmail.value, els.loginPassword.value);
   } catch (err) {
     const code = err?.code || "unknown-error";
@@ -120,6 +128,7 @@ watchAuth(async (user, profile) => {
     return;
   }
 
+  clearStatus();
   els.authSection?.classList.add("hidden");
   els.logoutBtn?.classList.remove("hidden");
   els.studentBadge?.classList.remove("hidden");
@@ -169,7 +178,6 @@ async function loadBooks() {
   if (dbBooks.length) {
     currentBooks = dbBooks;
   } else {
-    // توافق خلفي مع الوحدات/الدروس القديمة التي تعتمد على bookType
     const units = await getUnits(gradeId);
     const hasLegacy = units.some((u) => !u.bookId);
     if (hasLegacy) {
@@ -191,7 +199,6 @@ async function loadBooks() {
 async function loadUnits() {
   const gradeId = els.gradeSelect.value;
   const bookId = els.bookSelect.value;
-  const bookObj = currentBooks.find((b) => b.id === bookId);
 
   els.unitSelect.innerHTML = "";
   els.lessonSelect.innerHTML = "";
@@ -266,9 +273,7 @@ async function renderSelectedLesson() {
   }
 
   const bookTitle =
-    currentBooks.find((b) => b.id === els.bookSelect.value)?.title ||
-    lesson.bookType ||
-    "الكتاب";
+    currentBooks.find((b) => b.id === els.bookSelect.value)?.title || lesson.bookType || "الكتاب";
 
   els.lessonViewer?.classList.remove("hidden");
   if (els.lessonTitle) els.lessonTitle.textContent = lesson.title;

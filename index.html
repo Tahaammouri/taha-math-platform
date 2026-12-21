@@ -63,36 +63,62 @@
 
     <!-- المحتوى التعليمي للطالب -->
     <section id="learningSection" class="hidden">
-      <div class="card grid-3">
+      <nav id="breadcrumbBar" class="card" aria-label="مسار التنقل" style="padding:12px 16px;font-weight:600">
+        الصف ← الكتاب ← الوحدة ← الدرس
+      </nav>
+
+      <div class="card grid-4">
         <div>
-          <label for="gradeSelect">الصف</label>
+          <label for="gradeSelect">1. الصف الدراسي</label>
           <select id="gradeSelect"></select>
         </div>
         <div>
-          <label for="unitSelect">الوحدة</label>
+          <label for="bookSelect">2. الكتاب</label>
+          <select id="bookSelect"></select>
+        </div>
+        <div>
+          <label for="unitSelect">3. الوحدة</label>
           <select id="unitSelect"></select>
         </div>
         <div>
-          <label for="lessonSelect">الدرس</label>
+          <label for="lessonSelect">4. الدرس</label>
           <select id="lessonSelect"></select>
         </div>
       </div>
 
       <div id="lessonViewer" class="card hidden">
-        <h2 id="lessonTitle"></h2>
-        <span id="lessonBookBadge" class="badge"></span>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+          <div>
+            <h2 id="lessonTitle" style="margin-bottom:4px"></h2>
+            <span id="lessonBookBadge" class="badge"></span>
+          </div>
+        </div>
+
+        <!-- زر الانتقال إلى اختبار الدرس أعلى المحتوى مباشرة -->
+        <div style="margin:14px 0 18px">
+          <button id="goToQuizBtn" type="button" class="btn btn-accent">
+            📝 الانتقال إلى اختبار الدرس
+          </button>
+        </div>
 
         <h3>شرح الدرس</h3>
         <div id="lessonExplanation" class="lesson-content"></div>
 
-        <h3>أمثلة محلولة</h3>
-        <div id="lessonExamples" class="example-box"></div>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:18px">
+          <button id="backToUnitBtn" type="button" class="btn btn-secondary btn-sm">العودة إلى الوحدة</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="prevLessonBtn" type="button" class="btn btn-sm">الدرس السابق</button>
+            <button id="nextLessonBtn" type="button" class="btn btn-sm">الدرس التالي</button>
+          </div>
+        </div>
       </div>
 
       <div id="quizSection" class="card hidden">
-        <h3>اختبارات الدرس</h3>
-        <div id="quizList"></div>
-        <div id="quizRunner" class="hidden"></div>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
+          <h3 id="quizHeading" style="margin:0">اختبار الدرس</h3>
+          <button id="backToLessonBtn" type="button" class="btn btn-secondary btn-sm">العودة إلى الدرس</button>
+        </div>
+        <div id="quizRunner"></div>
       </div>
     </section>
   </main>

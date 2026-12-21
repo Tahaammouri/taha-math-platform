@@ -240,21 +240,25 @@ function guessMimeFromTarget(target = "") {
 }
 
 async function loadDocxMediaMap(zip) {
-  const relsFile = zip.file("word/_rels/document.xml.rels");
   const mediaMap = new Map();
-  if (!relsFile) return mediaMap;
+  try {
+    const relsFile = zip.file("word/_rels/document.xml.rels");
+    if (!relsFile) return mediaMap;
 
-  const relsXml = await relsFile.async("string");
-  const relMatches = [...relsXml.matchAll(/<Relationship\b[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"[^>]*>/g)];
+    const relsXml = await relsFile.async("string");
+    const relMatches = [...relsXml.matchAll(/<Relationship\b[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"[^>]*>/g)];
 
-  for (const [, rId, target] of relMatches) {
-    if (target.startsWith("http://") || target.startsWith("https://")) continue;
-    const cleanTarget = target.replace(/^\/+/, "").replace(/^(\.\.\/)+/, "");
-    const zipPath = cleanTarget.startsWith("word/") ? cleanTarget : `word/${cleanTarget}`;
-    const fileEntry = zip.file(zipPath) || zip.file(cleanTarget);
-    if (!fileEntry) continue;
-    const base64 = await fileEntry.async("base64");
-    mediaMap.set(rId, `data:${guessMimeFromTarget(zipPath)};base64,${base64}`);
+    for (const [, rId, target] of relMatches) {
+      if (target.startsWith("http://") || target.startsWith("https://")) continue;
+      const cleanTarget = target.replace(/^\/+/, "").replace(/^(\.\.\/)+/, "");
+      const zipPath = cleanTarget.startsWith("word/") ? cleanTarget : `word/${cleanTarget}`;
+      const fileEntry = zip.file(zipPath) || zip.file(cleanTarget);
+      if (!fileEntry) continue;
+      const base64 = await fileEntry.async("base64");
+      mediaMap.set(rId, `data:${guessMimeFromTarget(zipPath)};base64,${base64}`);
+    }
+  } catch {
+    // تجاهل أخطاء الوسائط دون تعطيل الاستيراد
   }
   return mediaMap;
 }
@@ -470,9 +474,14 @@ export async function convertDocxFileToHtml(file) {
   const container = document.createElement("div");
   container.innerHTML = result.value || "";
 
-  const orderedBlocks = await extractOrderedDocxBlocks(file);
+  let orderedBlocks = [];
+  try {
+    orderedBlocks = await extractOrderedDocxBlocks(file);
+  } catch {
+    orderedBlocks = [];
+  }
+
   if (orderedBlocks.length) {
-    // بناء التسلسل الكامل بالترتيب الأصلي من XML لتجنب فقدان الكسور والجداول والأسطر الفرعية
     const rebuilt = document.createElement("div");
     for (const block of orderedBlocks) {
       if (block.isTable) {
@@ -512,15 +521,4 @@ export async function renderMath(element = null) {
     console.warn("تنبيه MathJax:", err);
   }
 }
-```[cite: 6, 11, 12]
-
-### خطوات سريعة للتطبيق
-1. استبدل محتوى `js/docx-math.js` بالكود أعلاه، ثم أعد رفع الدرس عبر **استيراد ملف Word (.docx)** في لوحة الإدارة (لا تعتمد على النسخة القديمة المخزّنة في Firestore لأن الأسطر لم تكن محفوظة فيها)[cite: 3, 5, 6].
-2. إذا بقيت بعض الكسور أو المصفوفات في فقرة طويلة، أضف في `css/style.css`:
-   ```css
-   .docx-table-block { margin: 10px 0; padding: 10px; border: 1px dashed var(--border); border-radius: 8px; }
-   .docx-table-row { padding: 6px 0; border-bottom: 1px solid #e2e8f0; }
-   .docx-table-row:last-child { border-bottom: none; }
-   ```[cite: 10]
-
-هل تحب أن نتحقق أيضاً من كيفية ظهور القواعد (2 و3 و4) في نهاية الدرس بعد إعادة الاستيراد؟
+```[cite: 6, 9]

@@ -194,6 +194,10 @@ export async function setUserApproval(userId, approved) {
   await updateDoc(doc(db, "users", userId), { approved: Boolean(approved) });
 }
 
+export async function deleteUser(userId) {
+  await deleteDoc(doc(db, "users", userId));
+}
+
 export async function getSettings() {
   const snap = await getDoc(doc(db, "settings", "general"));
   return snap.exists()

@@ -48,6 +48,7 @@ let currentBooks = [];
 let currentUnits = [];
 let currentLessons = [];
 let activeQuizQuestions = [];
+let currentUserProfile = null;
 
 function escapeHtml(str = "") {
   return String(str || "")
@@ -111,6 +112,8 @@ els.logoutBtn?.addEventListener("click", async () => {
 });
 
 watchAuth(async (user, profile) => {
+  currentUserProfile = profile || null;
+
   if (!user) {
     els.authSection?.classList.remove("hidden");
     els.pendingSection?.classList.add("hidden");
@@ -142,13 +145,31 @@ watchAuth(async (user, profile) => {
 
 async function loadGrades(preferredGradeId = "") {
   try {
-    currentGrades = await getGrades();
-    els.gradeSelect.innerHTML = currentGrades
-      .map((g) => `<option value="${g.id}">${escapeHtml(g.name)}</option>`)
-      .join("");
-    if (preferredGradeId && currentGrades.some((g) => g.id === preferredGradeId)) {
-      els.gradeSelect.value = preferredGradeId;
+    const allGrades = await getGrades();
+    const isAdmin = currentUserProfile?.role === "admin";
+
+    if (!isAdmin && preferredGradeId) {
+      currentGrades = allGrades.filter((g) => g.id === preferredGradeId);
+      if (els.gradeSelect) {
+        els.gradeSelect.innerHTML = currentGrades
+          .map((g) => `<option value="${g.id}">${escapeHtml(g.name)}</option>`)
+          .join("");
+        els.gradeSelect.value = preferredGradeId;
+        els.gradeSelect.disabled = true;
+      }
+    } else {
+      currentGrades = allGrades;
+      if (els.gradeSelect) {
+        els.gradeSelect.innerHTML = currentGrades
+          .map((g) => `<option value="${g.id}">${escapeHtml(g.name)}</option>`)
+          .join("");
+        if (preferredGradeId && currentGrades.some((g) => g.id === preferredGradeId)) {
+          els.gradeSelect.value = preferredGradeId;
+        }
+        els.gradeSelect.disabled = false;
+      }
     }
+
     await loadBooks();
   } catch (err) {
     showStatus(`تعذر تحميل الصفوف الدراسية (${err?.code || "error"}).`, "error");
@@ -169,7 +190,6 @@ async function loadBooks() {
   if (dbBooks.length) {
     currentBooks = dbBooks;
   } else {
-    // توافق خلفي مع الوحدات/الدروس القديمة التي تعتمد على bookType
     const units = await getUnits(gradeId);
     const hasLegacy = units.some((u) => !u.bookId);
     if (hasLegacy) {
@@ -191,7 +211,6 @@ async function loadBooks() {
 async function loadUnits() {
   const gradeId = els.gradeSelect.value;
   const bookId = els.bookSelect.value;
-  const bookObj = currentBooks.find((b) => b.id === bookId);
 
   els.unitSelect.innerHTML = "";
   els.lessonSelect.innerHTML = "";
@@ -388,7 +407,13 @@ function renderQuizForm() {
   });
 }
 
-els.gradeSelect?.addEventListener("change", loadBooks);
+els.gradeSelect?.addEventListener("change", () => {
+  if (currentUserProfile?.role !== "admin" && currentUserProfile?.gradeId) {
+    els.gradeSelect.value = currentUserProfile.gradeId;
+    return;
+  }
+  loadBooks();
+});
 els.bookSelect?.addEventListener("change", loadUnits);
 els.unitSelect?.addEventListener("change", loadLessons);
 els.lessonSelect?.addEventListener("change", renderSelectedLesson);

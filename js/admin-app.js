@@ -19,6 +19,7 @@ import {
   deleteLessonQuestion,
   getAllUsers,
   setUserApproval,
+  deleteUser,
   getSettings,
   saveSettings
 } from "./db-service.js";
@@ -95,6 +96,13 @@ function escapeHtml(str = "") {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function formatGradeLabel(gradeId = "") {
+  if (gradeId === "grade_7") return "الصف السابع الأساسي";
+  if (gradeId === "grade_8") return "الصف الثامن الأساسي";
+  if (gradeId === "grade_9") return "الصف التاسع الأساسي";
+  return gradeId || "غير محدد";
 }
 
 function showStatus(msg, type = "info") {
@@ -213,9 +221,9 @@ function renderBooksList() {
       const book = currentBooks.find((x) => x.id === btn.dataset.id);
       if (!book) return;
       editingBookId = book.id;
-      els.newBookTitle.value = book.title || "";
-      els.newBookOrder.value = book.order || 1;
-      els.addBookBtn.textContent = "حفظ تعديل الكتاب";
+      if (els.newBookTitle) els.newBookTitle.value = book.title || "";
+      if (els.newBookOrder) els.newBookOrder.value = book.order || 1;
+      if (els.addBookBtn) els.addBookBtn.textContent = "حفظ تعديل الكتاب";
       els.cancelBookEditBtn?.classList.remove("hidden");
     });
   });
@@ -324,9 +332,9 @@ function renderUnitsList() {
       const unit = currentUnits.find((x) => x.id === btn.dataset.id);
       if (!unit) return;
       editingUnitId = unit.id;
-      els.newUnitTitle.value = unit.title || "";
-      els.newUnitOrder.value = unit.order || 1;
-      els.addUnitBtn.textContent = "حفظ تعديل الوحدة";
+      if (els.newUnitTitle) els.newUnitTitle.value = unit.title || "";
+      if (els.newUnitOrder) els.newUnitOrder.value = unit.order || 1;
+      if (els.addUnitBtn) els.addUnitBtn.textContent = "حفظ تعديل الوحدة";
       showStatus("تم تحميل بيانات الوحدة للتعديل.");
     });
   });
@@ -336,7 +344,7 @@ function renderUnitsList() {
       if (!confirm("هل أنت متأكد من حذف هذه الوحدة؟")) return;
       await deleteUnit(gradeId, btn.dataset.id);
       editingUnitId = null;
-      els.addUnitBtn.textContent = "إضافة وحدة";
+      if (els.addUnitBtn) els.addUnitBtn.textContent = "إضافة وحدة";
       await refreshUnits();
       showStatus("تم حذف الوحدة.");
     });
@@ -350,9 +358,9 @@ async function refreshUnits() {
   if (els.addUnitBtn) els.addUnitBtn.textContent = "إضافة وحدة";
   currentUnits = [];
 
-  if (gradeId && bookId) {
+  if (gradeId) {
     const allUnits = await getUnits(gradeId);
-    if (bookId.startsWith("legacy_")) {
+    if (bookId && bookId.startsWith("legacy_")) {
       const legacyBookType = bookId.replace("legacy_", "");
       for (const u of allUnits) {
         if (u.bookId) continue;
@@ -361,8 +369,10 @@ async function refreshUnits() {
           currentUnits.push(u);
         }
       }
-    } else {
+    } else if (bookId) {
       currentUnits = allUnits.filter((u) => u.bookId === bookId);
+    } else {
+      currentUnits = allUnits;
     }
   }
 
@@ -391,18 +401,18 @@ els.addUnitBtn?.addEventListener("click", async () => {
     const targetId = editingUnitId;
     await updateUnit(gradeId, targetId, title, els.newUnitOrder?.value || 1, bookId, bookTitle);
     editingUnitId = null;
-    els.newUnitTitle.value = "";
-    els.newUnitOrder.value = 1;
-    els.addUnitBtn.textContent = "إضافة وحدة";
+    if (els.newUnitTitle) els.newUnitTitle.value = "";
+    if (els.newUnitOrder) els.newUnitOrder.value = 1;
+    if (els.addUnitBtn) els.addUnitBtn.textContent = "إضافة وحدة";
     await refreshUnits();
-    els.admUnit.value = targetId;
+    if (els.admUnit) els.admUnit.value = targetId;
     await refreshLessons();
     showStatus("تم تعديل الوحدة بنجاح.");
   } else {
     const newId = await addUnit(gradeId, title, els.newUnitOrder?.value || 1, bookId, bookTitle);
-    els.newUnitTitle.value = "";
+    if (els.newUnitTitle) els.newUnitTitle.value = "";
     await refreshUnits();
-    els.admUnit.value = newId;
+    if (els.admUnit) els.admUnit.value = newId;
     await refreshLessons();
     showStatus("تمت إضافة الوحدة بنجاح.");
   }
@@ -441,9 +451,9 @@ function renderLessonsList() {
       if (!lesson) return;
       editingLessonId = lesson.id;
       if (els.admLesson) els.admLesson.value = lesson.id;
-      els.lessonTitleInput.value = lesson.title || "";
-      els.lessonOrderInput.value = lesson.order || 1;
-      els.lessonExplanationInput.value = lesson.explanationHtml || "";
+      if (els.lessonTitleInput) els.lessonTitleInput.value = lesson.title || "";
+      if (els.lessonOrderInput) els.lessonOrderInput.value = lesson.order || 1;
+      if (els.lessonExplanationInput) els.lessonExplanationInput.value = lesson.explanationHtml || "";
       showStatus("تم تحميل الدرس للتعديل.");
     });
   });
@@ -487,7 +497,9 @@ els.docxFileInput?.addEventListener("change", async (e) => {
   if (!file) return;
   try {
     showStatus("جاري استيراد النص والمعادلات من ملف Word...");
-    els.lessonExplanationInput.value = await convertDocxFileToHtml(file);
+    if (els.lessonExplanationInput) {
+      els.lessonExplanationInput.value = await convertDocxFileToHtml(file);
+    }
     showStatus("تم استيراد محتوى ملف Word إلى شرح الدرس.");
   } catch (err) {
     showStatus(err.message || "تعذر قراءة ملف Word.", "error");
@@ -521,8 +533,8 @@ els.saveLessonBtn?.addEventListener("click", async () => {
   );
 
   editingLessonId = null;
-  els.lessonTitleInput.value = "";
-  els.lessonExplanationInput.value = "";
+  if (els.lessonTitleInput) els.lessonTitleInput.value = "";
+  if (els.lessonExplanationInput) els.lessonExplanationInput.value = "";
   if (els.docxFileInput) els.docxFileInput.value = "";
   await refreshLessons();
   if (els.admLesson) els.admLesson.value = savedId;
@@ -532,8 +544,8 @@ els.saveLessonBtn?.addEventListener("click", async () => {
 
 els.clearLessonFormBtn?.addEventListener("click", () => {
   editingLessonId = null;
-  els.lessonTitleInput.value = "";
-  els.lessonExplanationInput.value = "";
+  if (els.lessonTitleInput) els.lessonTitleInput.value = "";
+  if (els.lessonExplanationInput) els.lessonExplanationInput.value = "";
   if (els.docxFileInput) els.docxFileInput.value = "";
 });
 
@@ -595,14 +607,14 @@ async function refreshLessonBank() {
       if (!q) return;
       editingQuestionId = q.id;
       if (els.qFormHeading) els.qFormHeading.textContent = "تعديل السؤال المحدد";
-      els.qTextInput.value = q.questionText || "";
-      els.qImageUrlInput.value = q.imageUrl || "";
-      els.qOptionsInput.value = (q.options || []).join("\n");
-      els.qCorrectInput.value = q.correctAnswer || "";
-      els.qDifficultyInput.value = q.difficulty || "متوسط";
-      els.addQuestionBtn.textContent = "حفظ تعديل السؤال";
+      if (els.qTextInput) els.qTextInput.value = q.questionText || "";
+      if (els.qImageUrlInput) els.qImageUrlInput.value = q.imageUrl || "";
+      if (els.qOptionsInput) els.qOptionsInput.value = (q.options || []).join("\n");
+      if (els.qCorrectInput) els.qCorrectInput.value = q.correctAnswer || "";
+      if (els.qDifficultyInput) els.qDifficultyInput.value = q.difficulty || "متوسط";
+      if (els.addQuestionBtn) els.addQuestionBtn.textContent = "حفظ تعديل السؤال";
       els.cancelEditQuestionBtn?.classList.remove("hidden");
-      els.qTextInput.scrollIntoView({ behavior: "smooth", block: "center" });
+      els.qTextInput?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   });
 
@@ -688,7 +700,6 @@ function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوس�
   const temp = document.createElement("div");
   temp.innerHTML = fixParallelSymbols(htmlStr || "");
 
-  // إزالة الفقرات المكررة من الدمج القديم (إذا وُجدت)
   const rawBlocks = [...temp.querySelectorAll("p, li")].filter((el) => {
     const hasContent = (el.textContent || "").trim().length > 0 || Boolean(el.querySelector("img"));
     return hasContent;
@@ -699,7 +710,6 @@ function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوس�
   for (const b of rawBlocks) {
     const norm = (b.textContent || "").replace(/\s+/g, " ").trim();
     const hasImg = Boolean(b.querySelector("img"));
-    // تجاهل أي فقرة نصية مكررة تماماً وليست صورة
     if (norm && !hasImg && seenNorm.has(norm)) {
       continue;
     }
@@ -757,7 +767,6 @@ function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوس�
     const line = item.text;
     const htmlLine = item.html;
 
-    // إذا كان السطر السابق هو "الإجابة:" فقط، فهذا السطر هو نص الإجابة الصحيحة
     if (waitingForAnswerNextLine) {
       if (line && current) {
         current.explicitCorrect = stripOptionPrefix(line)
@@ -775,7 +784,6 @@ function parseQuestionsFromDocxHtml(htmlStr = "", defaultDifficulty = "متوس�
       if (!line) continue;
     }
 
-    // سطر يبدأ بـ الإجابة: (مع أو بدون نص في نفس السطر)
     const ansMatch = line.match(
       /^(?:الإجابة\s*(?:الصحيحة)?|الجواب\s*(?:الصحيح)?|الحل|الصح)\s*[:：\-]?\s*(.*)$/i
     );
@@ -921,13 +929,17 @@ async function loadUsersSection() {
             <div>
               <strong>${escapeHtml(u.name || "مستخدم")}</strong> — <span>${escapeHtml(u.email || "")}</span>
               <span class="badge">${escapeHtml(u.role || "student")}</span>
+              ${u.role !== "admin" ? `<span class="badge">${escapeHtml(formatGradeLabel(u.gradeId))}</span>` : ""}
               <span class="badge">${u.approved ? "مفعّل" : "بانتظار الموافقة"}</span>
             </div>
-            <div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
               ${
                 u.role !== "admin"
                   ? `<button class="btn btn-sm ${u.approved ? "btn-secondary" : "btn-accent"} toggle-user-btn" data-id="${u.id}" data-approved="${!u.approved}">
                       ${u.approved ? "إلغاء التفعيل" : "تفعيل الحساب"}
+                     </button>
+                     <button class="btn btn-sm btn-danger delete-user-btn" data-id="${u.id}" data-name="${escapeHtml(u.name || u.email || "المستخدم")}">
+                      حذف الطلب
                      </button>`
                   : ""
               }
@@ -943,6 +955,16 @@ async function loadUsersSection() {
       await setUserApproval(btn.dataset.id, btn.dataset.approved === "true");
       await loadUsersSection();
       showStatus("تم تحديث حالة حساب الطالب.");
+    });
+  });
+
+  els.usersList.querySelectorAll(".delete-user-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const name = btn.dataset.name || "هذا الطالب";
+      if (!confirm(`هل أنت متأكد من حذف طلب/حساب (${name})؟`)) return;
+      await deleteUser(btn.dataset.id);
+      await loadUsersSection();
+      showStatus("تم حذف طلب الطالب بنجاح.");
     });
   });
 }

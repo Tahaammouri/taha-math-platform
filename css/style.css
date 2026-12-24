@@ -260,3 +260,29 @@ textarea {
 .hidden {
   display: none !important;
 }
+.math-rtl-doc p.docx-title {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: var(--primary-dark);
+  margin: 14px 0 10px;
+}
+
+.math-rtl-doc p.docx-h1 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--primary-dark);
+  margin: 12px 0 8px;
+}
+
+.math-rtl-doc p.docx-h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin: 10px 0 6px;
+}
+
+.math-rtl-doc p.docx-h3 {
+  font-size: 1.08rem;
+  font-weight: 700;
+  margin: 8px 0 6px;
+}

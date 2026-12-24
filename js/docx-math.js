@@ -141,7 +141,6 @@ function findDirectChildren(el, localName) {
   return out;
 }
 
-/* تحويل عقدة OMML باستخدام DOM بشكل متداخل ودقيق (يدعم الكسور داخل الكسور والجذور والأسس) */
 function ommlElementToLatex(node) {
   if (!node) return "";
   if (node.nodeType === 3) return node.nodeValue || "";
@@ -149,49 +148,36 @@ function ommlElementToLatex(node) {
 
   const name = getLocalName(node);
 
-  if (name === "t") {
-    return node.textContent || "";
-  }
+  if (name === "t") return node.textContent || "";
 
   if (name === "f") {
-    const numEl = findDirectChild(node, "num");
-    const denEl = findDirectChild(node, "den");
-    const num = cleanLatexString(ommlChildrenToLatex(numEl));
-    const den = cleanLatexString(ommlChildrenToLatex(denEl));
+    const num = cleanLatexString(ommlChildrenToLatex(findDirectChild(node, "num")));
+    const den = cleanLatexString(ommlChildrenToLatex(findDirectChild(node, "den")));
     return ` \\frac{${num}}{${den}} `;
   }
 
   if (name === "rad") {
-    const degEl = findDirectChild(node, "deg");
-    const eEl = findDirectChild(node, "e");
-    const deg = cleanLatexString(ommlChildrenToLatex(degEl));
-    const base = cleanLatexString(ommlChildrenToLatex(eEl));
+    const deg = cleanLatexString(ommlChildrenToLatex(findDirectChild(node, "deg")));
+    const base = cleanLatexString(ommlChildrenToLatex(findDirectChild(node, "e")));
     return deg ? ` \\sqrt[${deg}]{${base}} ` : ` \\sqrt{${base}} `;
   }
 
   if (name === "sSup") {
-    const eEl = findDirectChild(node, "e");
-    const supEl = findDirectChild(node, "sup");
-    const base = cleanLatexString(ommlChildrenToLatex(eEl));
-    const sup = cleanLatexString(ommlChildrenToLatex(supEl));
+    const base = cleanLatexString(ommlChildrenToLatex(findDirectChild(node, "e")));
+    const sup = cleanLatexString(ommlChildrenToLatex(findDirectChild(node, "sup")));
     return `{${base}}^{${sup}}`;
   }
 
   if (name === "sSub") {
-    const eEl = findDirectChild(node, "e");
-    const subEl = findDirectChild(node, "sub");
-    const base = cleanLatexString(ommlChildrenToLatex(eEl));
-    const sub = cleanLatexString(ommlChildrenToLatex(subEl));
+    const base = cleanLatexString(ommlChildrenToLatex(findDirectChild(node, "e")));
+    const sub = cleanLatexString(ommlChildrenToLatex(findDirectChild(node, "sub")));
     return `{${base}}_{${sub}}`;
   }
 
   if (name === "sSubSup") {
-    const eEl = findDirectChild(node, "e");
-    const subEl = findDirectChild(node, "sub");
-    const supEl = findDirectChild(node, "sup");
-    const base = cleanLatexString(ommlChildrenToLatex(eEl));
-    const sub = cleanLatexString(ommlChildrenToLatex(subEl));
-    const sup = cleanLatexString(ommlChildrenToLatex(supEl));
+    const base = cleanLatexString(ommlChildrenToLatex(findDirectChild(node, "e")));
+    const sub = cleanLatexString(ommlChildrenToLatex(findDirectChild(node, "sub")));
+    const sup = cleanLatexString(ommlChildrenToLatex(findDirectChild(node, "sup")));
     return `{${base}}_{${sub}}^{${sup}}`;
   }
 
@@ -212,8 +198,7 @@ function ommlElementToLatex(node) {
   if (name === "acc") {
     const accPr = findDirectChild(node, "accPr");
     const chrVal = accPr ? getAttr(findDirectChild(accPr, "chr"), "val") : "";
-    const eEl = findDirectChild(node, "e");
-    const base = cleanLatexString(ommlChildrenToLatex(eEl));
+    const base = cleanLatexString(ommlChildrenToLatex(findDirectChild(node, "e")));
     return base ? convertAccentToLatex(base, chrVal) : "";
   }
 
@@ -233,9 +218,7 @@ function ommlElementToLatex(node) {
     return lines.length ? ` \\begin{matrix} ${lines.join(" \\\\ ")} \\end{matrix} ` : "";
   }
 
-  // تجاهل عقد الخصائص (rPr, fPr, radPr, ...)
   if (name.endsWith("Pr")) return "";
-
   return ommlChildrenToLatex(node);
 }
 
@@ -272,6 +255,14 @@ function getRunStyles(rEl) {
     if (hex) styles.push(`color:${hex}`);
   }
 
+  const szEl = findDirectChild(rPr, "sz") || findDirectChild(rPr, "szCs");
+  if (szEl) {
+    const rawSz = Number(getAttr(szEl, "val"));
+    if (Number.isFinite(rawSz) && rawSz > 0) {
+      styles.push(`font-size:${rawSz / 2}pt`);
+    }
+  }
+
   const hlEl = findDirectChild(rPr, "highlight");
   if (hlEl) {
     const hlColor = mapWordHighlightColor(getAttr(hlEl, "val"));
@@ -290,6 +281,18 @@ function getRunStyles(rEl) {
     isItalic: Boolean(findDirectChild(rPr, "i")),
     isUnderline: Boolean(findDirectChild(rPr, "u"))
   };
+}
+
+function getParagraphHeadingClass(pEl) {
+  const pPr = findDirectChild(pEl, "pPr");
+  if (!pPr) return "";
+  const pStyle = findDirectChild(pPr, "pStyle");
+  const val = (pStyle ? getAttr(pStyle, "val") : "").toLowerCase();
+  if (val.includes("title")) return "docx-title";
+  if (val.includes("heading1") || val === "1") return "docx-h1";
+  if (val.includes("heading2") || val === "2") return "docx-h2";
+  if (val.includes("heading3") || val === "3") return "docx-h3";
+  return "";
 }
 
 function guessMimeType(target = "") {
@@ -426,7 +429,9 @@ function convertParagraphToHtml(pEl, imageMap, stats) {
 
   if (!hasContent) return "";
   stats.paragraphs++;
-  return `<p dir="rtl">${inner}</p>`;
+  const headingClass = getParagraphHeadingClass(pEl);
+  const clsAttr = headingClass ? ` class="${headingClass}"` : "";
+  return `<p dir="rtl"${clsAttr}>${inner}</p>`;
 }
 
 function convertTableToHtml(tblEl, imageMap, stats) {
@@ -519,7 +524,6 @@ export async function convertDocxFileToHtml(file) {
     return `<div class="math-rtl-doc" dir="rtl">${outputParts.join("\n")}</div>`;
   }
 
-  // خيار احتياطي فقط إذا لم تتوفر مكتبة JSZip
   if (typeof window.mammoth !== "undefined") {
     const result = await window.mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
     return `<div class="math-rtl-doc" dir="rtl">${result.value || ""}</div>`;

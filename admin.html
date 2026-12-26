@@ -44,6 +44,7 @@
         <button class="tab-btn" data-tab="bankTab">2. بنك أسئلة الدرس</button>
         <button class="tab-btn" data-tab="usersTab">3. المستخدمون</button>
         <button class="tab-btn" data-tab="settingsTab">4. الإعدادات وGemini</button>
+        <button class="tab-btn hidden" data-tab="examsTab" id="examsTabBtn">5. نماذج ودورات التاسع</button>
       </div>
 
       <!-- شريط اختيار الصف والكتاب والوحدة والدرس المشترك -->
@@ -197,6 +198,58 @@
             <label for="geminiKeyInput">مفتاح Gemini API (يُحفظ محلياً في المتصفح فقط)</label>
             <input type="password" id="geminiKeyInput" placeholder="اتركه فارغاً لتعطيل Gemini" />
             <button id="saveGeminiKeyBtn" type="button" class="btn btn-secondary">حفظ المفتاح الاختياري</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- تبويب 5: نماذج امتحانية وأسئلة دورات الصف التاسع -->
+      <div id="examsTab" class="tab-panel hidden">
+        <div class="card grid-3">
+          <div>
+            <label for="examTitleInput">عنوان النموذج أو الدورة</label>
+            <input type="text" id="examTitleInput" placeholder="مثال: دورة 2025 - النموذج الأول" />
+          </div>
+          <div>
+            <label for="examCategoryInput">التصنيف</label>
+            <select id="examCategoryInput">
+              <option value="دورة امتحانية">دورة امتحانية</option>
+              <option value="نموذج امتحاني">نموذج امتحاني</option>
+            </select>
+          </div>
+          <div>
+            <label for="examOrderInput">الترتيب</label>
+            <input type="number" id="examOrderInput" value="1" min="1" />
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>نص النموذج / سلم الحل (يدعم استيراد Word)</h3>
+          <label for="examDocxFileInput">استيراد ملف Word (.docx) للنموذج أو الدورة</label>
+          <input type="file" id="examDocxFileInput" accept=".docx" />
+          <label for="examContentInput">محتوى النموذج أو الحل</label>
+          <textarea id="examContentInput"></textarea>
+          <button id="saveExamBtn" type="button" class="btn btn-accent">حفظ النموذج</button>
+          <button id="clearExamFormBtn" type="button" class="btn btn-secondary">نموذج جديد</button>
+        </div>
+
+        <div class="card grid-2">
+          <div>
+            <h3>النماذج والدورات المحفوظة للصف التاسع</h3>
+            <label for="examSelectAdm">اختر نموذجاً لإدارة أسئلته</label>
+            <select id="examSelectAdm"></select>
+            <div id="examsList" style="margin-top:12px"></div>
+          </div>
+
+          <div>
+            <h3>إضافة سؤال إلى النموذج المحدد</h3>
+            <label for="examQTextInput">نص السؤال</label>
+            <textarea id="examQTextInput"></textarea>
+            <label for="examQOptionsInput">الخيارات (كل خيار في سطر)</label>
+            <textarea id="examQOptionsInput"></textarea>
+            <label for="examQCorrectInput">الإجابة الصحيحة</label>
+            <input type="text" id="examQCorrectInput" />
+            <button id="addExamQuestionBtn" type="button" class="btn">إضافة سؤال للنموذج</button>
+            <div id="examQuestionsList" style="margin-top:14px"></div>
           </div>
         </div>
       </div>

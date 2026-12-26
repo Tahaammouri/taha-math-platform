@@ -71,6 +71,23 @@ function escapeHtml(str = "") {
     .replace(/"/g, "&quot;");
 }
 
+function wrapDocxContent(html = "", fallbackMsg = "") {
+  const clean = String(html || "").trim();
+  if (!clean) return `<p>${fallbackMsg}</p>`;
+  if (clean.includes("math-rtl-doc")) return clean;
+  return `<div class="math-rtl-doc" dir="rtl">${clean}</div>`;
+}
+
+function formatMathOptionHtml(opt = "") {
+  const trimmed = String(opt || "").trim();
+  if (!trimmed) return "";
+  const looksLikePureMath =
+    !trimmed.includes("$") &&
+    /(\\frac|\\sqrt|\\sum|\\int|\^|_|\b(sin|cos|tan)\b)/i.test(trimmed);
+  const renderedOpt = looksLikePureMath ? `$${trimmed}$` : trimmed;
+  return `<span dir="auto">${escapeHtml(renderedOpt)}</span>`;
+}
+
 function updateBreadcrumb(lessonTitle = "") {
   if (!els.breadcrumbBar) return;
   const gName = currentGrades.find((g) => g.id === els.gradeSelect?.value)?.name || "الصف";
@@ -329,7 +346,7 @@ async function renderSelectedLesson() {
   if (els.lessonTitle) els.lessonTitle.textContent = lesson.title;
   if (els.lessonBookBadge) els.lessonBookBadge.textContent = bookTitle;
   if (els.lessonExplanation) {
-    els.lessonExplanation.innerHTML = lesson.explanationHtml || "<p>لا يوجد شرح مضاف بعد.</p>";
+    els.lessonExplanation.innerHTML = wrapDocxContent(lesson.explanationHtml, "لا يوجد شرح مضاف بعد.");
   }
 
   if (els.prevLessonBtn) els.prevLessonBtn.disabled = idx <= 0;
@@ -374,28 +391,32 @@ function renderQuizForm() {
   if (!els.quizRunner) return;
 
   els.quizRunner.innerHTML =
+    `<div class="math-rtl-doc" dir="rtl">` +
     activeQuizQuestions
       .map((q, idx) => {
         const imgHtml = q.imageUrl
           ? `<div style="margin:8px 0"><img src="${escapeHtml(q.imageUrl)}" alt="صورة السؤال" style="max-width:340px;height:auto;border-radius:6px" /></div>`
           : "";
         return `
-        <div class="list-item" style="display:block">
-          <p><strong>س${idx + 1}:</strong> ${q.questionText}</p>
+        <div class="list-item" style="display:block;padding:14px;border-radius:10px;margin-bottom:12px">
+          <p style="margin-bottom:8px"><strong>س${idx + 1}:</strong> ${wrapDocxContent(q.questionText)}</p>
           ${imgHtml}
-          ${(q.options || [])
-            .map(
-              (opt) => `
-            <label style="font-weight:400">
-              <input type="radio" name="quiz_q_${idx}" value="${escapeHtml(opt)}" style="width:auto;margin-left:6px" />
-              ${escapeHtml(opt)}
-            </label>`
-            )
-            .join("")}
+          <div style="display:flex;flex-direction:column;gap:6px">
+            ${(q.options || [])
+              .map(
+                (opt) => `
+              <label style="font-weight:400;display:flex;align-items:center;gap:8px;cursor:pointer">
+                <input type="radio" name="quiz_q_${idx}" value="${escapeHtml(opt)}" style="width:auto;margin:0" />
+                ${formatMathOptionHtml(opt)}
+              </label>`
+              )
+              .join("")}
+          </div>
         </div>`;
       })
       .join("") +
-    `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+    `</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
       <button id="submitQuizBtn" type="button" class="btn btn-accent">تسليم الاختبار ومراجعة الإجابات</button>
     </div>
     <div id="quizReviewBox" style="margin-top:16px"></div>`;
@@ -412,10 +433,10 @@ function renderQuizForm() {
       if (isCorrect) score++;
 
       return `
-        <div class="list-item" style="display:block;border-right:4px solid ${isCorrect ? "#0d9488" : "#b91c1c"}">
-          <p><strong>س${idx + 1}:</strong> ${q.questionText}</p>
-          <div>إجابتك: <strong>${chosen ? escapeHtml(chosen) : "لم تُجب"}</strong></div>
-          <div>الإجابة الصحيحة: <strong>${escapeHtml(correct)}</strong></div>
+        <div class="list-item" style="display:block;border-right:4px solid ${isCorrect ? "#0d9488" : "#b91c1c"};margin-bottom:10px">
+          <p><strong>س${idx + 1}:</strong> ${wrapDocxContent(q.questionText)}</p>
+          <div>إجابتك: <strong>${chosen ? formatMathOptionHtml(chosen) : "لم تُجب"}</strong></div>
+          <div>الإجابة الصحيحة: <strong>${formatMathOptionHtml(correct)}</strong></div>
           <span class="badge">${isCorrect ? "صحيحة" : "خاطئة"}</span>
         </div>`;
     });
@@ -426,7 +447,7 @@ function renderQuizForm() {
         <div class="status-msg show info">
           <strong>نتيجتك: ${score} من ${activeQuizQuestions.length}</strong>
         </div>
-        ${reviewRows.join("")}
+        <div class="math-rtl-doc" dir="rtl">${reviewRows.join("")}</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
           <button id="retryQuizBtn" type="button" class="btn btn-accent">إعادة الاختبار</button>
           <button id="returnLessonBtn" type="button" class="btn btn-secondary">العودة إلى الدرس</button>
@@ -476,7 +497,10 @@ async function renderSelectedGrade9Exam() {
     els.examViewerContent.innerHTML = "<p>اختر نموذجاً لعرضه.</p>";
     return;
   }
-  els.examViewerContent.innerHTML = exam.contentHtml || "<p>لا يوجد نص مرفق لهذا النموذج، يمكنك بدء اختبار الأسئلة مباشرة.</p>";
+  els.examViewerContent.innerHTML = wrapDocxContent(
+    exam.contentHtml,
+    "لا يوجد نص مرفق لهذا النموذج، يمكنك بدء اختبار الأسئلة مباشرة."
+  );
   await renderMath(els.examViewerContent);
 }
 
@@ -495,25 +519,33 @@ async function startGrade9ExamQuiz() {
 
     activeExamQuizQuestions = questions;
     els.examQuizRunner.innerHTML =
+      `<div class="math-rtl-doc" dir="rtl">` +
       activeExamQuizQuestions
-        .map(
-          (q, idx) => `
-          <div class="list-item" style="display:block">
-            <p><strong>س${idx + 1}:</strong> ${q.questionText}</p>
-            ${(q.options || [])
-              .map(
-                (opt) => `
-              <label style="font-weight:400">
-                <input type="radio" name="exam_q_${idx}" value="${escapeHtml(opt)}" style="width:auto;margin-left:6px" />
-                ${escapeHtml(opt)}
-              </label>`
-              )
-              .join("")}
-          </div>`
-        )
+        .map((q, idx) => {
+          const imgHtml = q.imageUrl
+            ? `<div style="margin:8px 0"><img src="${escapeHtml(q.imageUrl)}" alt="شكل هندسي" style="max-width:340px;height:auto;border-radius:6px" /></div>`
+            : "";
+          return `
+          <div class="list-item" style="display:block;padding:14px;border-radius:10px;margin-bottom:12px">
+            <p style="margin-bottom:8px"><strong>س${idx + 1}:</strong> ${wrapDocxContent(q.questionText)}</p>
+            ${imgHtml}
+            <div style="display:flex;flex-direction:column;gap:6px">
+              ${(q.options || [])
+                .map(
+                  (opt) => `
+                <label style="font-weight:400;display:flex;align-items:center;gap:8px;cursor:pointer">
+                  <input type="radio" name="exam_q_${idx}" value="${escapeHtml(opt)}" style="width:auto;margin:0" />
+                  ${formatMathOptionHtml(opt)}
+                </label>`
+                )
+                .join("")}
+            </div>
+          </div>`;
+        })
         .join("") +
-      `<button id="submitExamQuizBtn" type="button" class="btn btn-accent" style="margin-top:10px">تسليم اختبار النموذج</button>
-       <div id="examQuizReviewBox" style="margin-top:12px"></div>`;
+      `</div>
+      <button id="submitExamQuizBtn" type="button" class="btn btn-accent" style="margin-top:10px">تسليم اختبار النموذج</button>
+      <div id="examQuizReviewBox" style="margin-top:12px"></div>`;
 
     await renderMath(els.examQuizRunner);
 
@@ -527,16 +559,16 @@ async function startGrade9ExamQuiz() {
         if (isCorrect) score++;
 
         return `
-          <div class="list-item" style="display:block;border-right:4px solid ${isCorrect ? "#0d9488" : "#b91c1c"}">
-            <p><strong>س${idx + 1}:</strong> ${q.questionText}</p>
-            <div>إجابتك: <strong>${chosen ? escapeHtml(chosen) : "لم تُجب"}</strong></div>
-            <div>الإجابة الصحيحة: <strong>${escapeHtml(correct)}</strong></div>
+          <div class="list-item" style="display:block;border-right:4px solid ${isCorrect ? "#0d9488" : "#b91c1c"};margin-bottom:10px">
+            <p><strong>س${idx + 1}:</strong> ${wrapDocxContent(q.questionText)}</p>
+            <div>إجابتك: <strong>${chosen ? formatMathOptionHtml(chosen) : "لم تُجب"}</strong></div>
+            <div>الإجابة الصحيحة: <strong>${formatMathOptionHtml(correct)}</strong></div>
           </div>`;
       });
 
       const reviewBox = document.getElementById("examQuizReviewBox");
       if (reviewBox) {
-        reviewBox.innerHTML = `<div class="status-msg show info"><strong>نتيجة النموذج: ${score} من ${activeExamQuizQuestions.length}</strong></div>${rows.join("")}`;
+        reviewBox.innerHTML = `<div class="status-msg show info"><strong>نتيجة النموذج: ${score} من ${activeExamQuizQuestions.length}</strong></div><div class="math-rtl-doc" dir="rtl">${rows.join("")}</div>`;
         await renderMath(reviewBox);
       }
     });

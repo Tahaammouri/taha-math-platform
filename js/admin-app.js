@@ -17,6 +17,12 @@ import {
   addLessonQuestion,
   updateLessonQuestion,
   deleteLessonQuestion,
+  getGradeExams,
+  saveGradeExam,
+  deleteGradeExam,
+  getExamQuestions,
+  addExamQuestion,
+  deleteExamQuestion,
   getAllUsers,
   setUserApproval,
   deleteUser,
@@ -34,6 +40,7 @@ const els = {
   adminPassword: document.getElementById("adminPassword"),
   adminLoginBtn: document.getElementById("adminLoginBtn"),
   adminLogoutBtn: document.getElementById("adminLogoutBtn"),
+  examsTabBtn: document.getElementById("examsTabBtn"),
   admGrade: document.getElementById("admGrade"),
   admBook: document.getElementById("admBook"),
   admUnit: document.getElementById("admUnit"),
@@ -73,18 +80,35 @@ const els = {
   siteTitleInput: document.getElementById("siteTitleInput"),
   saveSettingsBtn: document.getElementById("saveSettingsBtn"),
   geminiKeyInput: document.getElementById("geminiKeyInput"),
-  saveGeminiKeyBtn: document.getElementById("saveGeminiKeyBtn")
+  saveGeminiKeyBtn: document.getElementById("saveGeminiKeyBtn"),
+  examTitleInput: document.getElementById("examTitleInput"),
+  examCategoryInput: document.getElementById("examCategoryInput"),
+  examOrderInput: document.getElementById("examOrderInput"),
+  examDocxFileInput: document.getElementById("examDocxFileInput"),
+  examContentInput: document.getElementById("examContentInput"),
+  saveExamBtn: document.getElementById("saveExamBtn"),
+  clearExamFormBtn: document.getElementById("clearExamFormBtn"),
+  examSelectAdm: document.getElementById("examSelectAdm"),
+  examsList: document.getElementById("examsList"),
+  examQTextInput: document.getElementById("examQTextInput"),
+  examQOptionsInput: document.getElementById("examQOptionsInput"),
+  examQCorrectInput: document.getElementById("examQCorrectInput"),
+  addExamQuestionBtn: document.getElementById("addExamQuestionBtn"),
+  examQuestionsList: document.getElementById("examQuestionsList")
 };
 
 let editingBookId = null;
 let editingUnitId = null;
 let editingLessonId = null;
 let editingQuestionId = null;
+let editingExamId = null;
 
 let currentBooks = [];
 let currentUnits = [];
 let currentLessons = [];
 let currentQuestions = [];
+let currentExams = [];
+let currentExamQuestions = [];
 
 function setHtmlSafe(el, html) {
   if (el) el.innerHTML = html;
@@ -113,6 +137,21 @@ function showStatus(msg, type = "info") {
 
 function fixParallelSymbols(str = "") {
   return String(str || "").replace(/\\\\/g, " \\parallel ");
+}
+
+function syncGrade9ExamsTabVisibility() {
+  const isGrade9 = els.admGrade?.value === "grade_9";
+  if (els.examsTabBtn) {
+    els.examsTabBtn.classList.toggle("hidden", !isGrade9);
+  }
+  const examsTabPanel = document.getElementById("examsTab");
+  if (!isGrade9 && examsTabPanel && !examsTabPanel.classList.contains("hidden")) {
+    examsTabPanel.classList.add("hidden");
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+    const firstBtn = document.querySelector('.tab-btn[data-tab="lessonsTab"]');
+    firstBtn?.classList.add("active");
+    document.getElementById("lessonsTab")?.classList.remove("hidden");
+  }
 }
 
 document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -175,7 +214,9 @@ async function initCurriculum() {
   if (els.admGrade) {
     els.admGrade.innerHTML = grades.map((g) => `<option value="${g.id}">${escapeHtml(g.name)}</option>`).join("");
   }
+  syncGrade9ExamsTabVisibility();
   await refreshBooks();
+  await refreshGrade9Exams();
 }
 
 /* ================= الكتب ================= */
@@ -251,6 +292,7 @@ function renderBooksList() {
 
 async function refreshBooks() {
   const gradeId = els.admGrade?.value;
+  syncGrade9ExamsTabVisibility();
   resetBookForm();
   currentBooks = gradeId ? await getBooks(gradeId) : [];
 
@@ -272,6 +314,9 @@ async function refreshBooks() {
 
   renderBooksList();
   await refreshUnits();
+  if (gradeId === "grade_9") {
+    await refreshGrade9Exams();
+  }
 }
 
 els.addBookBtn?.addEventListener("click", async () => {
@@ -988,6 +1033,187 @@ els.saveGeminiKeyBtn?.addEventListener("click", () => {
   saveGeminiKey(els.geminiKeyInput?.value || "");
   showStatus("تم تحديث إعداد مفتاح Gemini الاختياري.");
 });
+
+/* ================= نماذج امتحانية ودورات الصف التاسع ================= */
+
+function resetExamForm() {
+  editingExamId = null;
+  if (els.examTitleInput) els.examTitleInput.value = "";
+  if (els.examCategoryInput) els.examCategoryInput.value = "دورة امتحانية";
+  if (els.examOrderInput) els.examOrderInput.value = 1;
+  if (els.examContentInput) els.examContentInput.value = "";
+  if (els.examDocxFileInput) els.examDocxFileInput.value = "";
+}
+
+async function refreshExamQuestions() {
+  if (!els.examQuestionsList) return;
+  const examId = els.examSelectAdm?.value;
+  if (!examId) {
+    setHtmlSafe(els.examQuestionsList, "<p>اختر نموذجاً لعرض أسئلته.</p>");
+    return;
+  }
+
+  currentExamQuestions = await getExamQuestions("grade_9", examId);
+  setHtmlSafe(
+    els.examQuestionsList,
+    currentExamQuestions.length
+      ? currentExamQuestions
+          .map(
+            (q) => `
+          <div class="list-item">
+            <div>
+              <strong>${q.questionText}</strong>
+              <div><small>الإجابة: ${escapeHtml(q.correctAnswer || "")}</small></div>
+            </div>
+            <button class="btn btn-sm btn-danger del-exam-q-btn" data-id="${q.id}">حذف</button>
+          </div>`
+          )
+          .join("")
+      : "<p>لا توجد أسئلة مضافة لهذا النموذج بعد.</p>"
+  );
+
+  await renderMath(els.examQuestionsList);
+
+  els.examQuestionsList.querySelectorAll(".del-exam-q-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!confirm("هل أنت متأكد من حذف هذا السؤال؟")) return;
+      await deleteExamQuestion("grade_9", examId, btn.dataset.id);
+      await refreshExamQuestions();
+      showStatus("تم حذف سؤال النموذج.");
+    });
+  });
+}
+
+async function refreshGrade9Exams() {
+  currentExams = await getGradeExams("grade_9");
+
+  if (els.examSelectAdm) {
+    els.examSelectAdm.innerHTML = currentExams.length
+      ? currentExams.map((e) => `<option value="${e.id}">${escapeHtml(e.title)}</option>`).join("")
+      : `<option value="">أضف نموذجاً أولاً</option>`;
+  }
+
+  if (els.examsList) {
+    setHtmlSafe(
+      els.examsList,
+      currentExams.length
+        ? currentExams
+            .map(
+              (e) => `
+            <div class="list-item">
+              <div>
+                <strong>${escapeHtml(e.title)}</strong>
+                <span class="badge">${escapeHtml(e.category || "نموذج")}</span>
+              </div>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-sm edit-exam-btn" data-id="${e.id}">تعديل</button>
+                <button class="btn btn-sm btn-danger del-exam-btn" data-id="${e.id}">حذف</button>
+              </div>
+            </div>`
+            )
+            .join("")
+        : "<p>لا توجد نماذج أو دورات مضافة للصف التاسع بعد.</p>"
+    );
+
+    els.examsList.querySelectorAll(".edit-exam-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const exam = currentExams.find((x) => x.id === btn.dataset.id);
+        if (!exam) return;
+        editingExamId = exam.id;
+        if (els.examTitleInput) els.examTitleInput.value = exam.title || "";
+        if (els.examCategoryInput) els.examCategoryInput.value = exam.category || "دورة امتحانية";
+        if (els.examOrderInput) els.examOrderInput.value = exam.order || 1;
+        if (els.examContentInput) els.examContentInput.value = exam.contentHtml || "";
+        showStatus("تم تحميل النموذج للتعديل.");
+      });
+    });
+
+    els.examsList.querySelectorAll(".del-exam-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("هل أنت متأكد من حذف هذا النموذج؟")) return;
+        await deleteGradeExam("grade_9", btn.dataset.id);
+        if (editingExamId === btn.dataset.id) resetExamForm();
+        await refreshGrade9Exams();
+        showStatus("تم حذف النموذج.");
+      });
+    });
+  }
+
+  await refreshExamQuestions();
+}
+
+els.examDocxFileInput?.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    showStatus("جاري استيراد ملف Word للنموذج...");
+    if (els.examContentInput) {
+      els.examContentInput.value = await convertDocxFileToHtml(file);
+    }
+    showStatus("تم استيراد محتوى النموذج من ملف Word.");
+  } catch (err) {
+    showStatus(err.message || "تعذر قراءة ملف Word.", "error");
+  }
+});
+
+els.saveExamBtn?.addEventListener("click", async () => {
+  const title = els.examTitleInput?.value.trim();
+  if (!title) {
+    showStatus("أدخل عنوان النموذج أو الدورة أولاً.", "error");
+    return;
+  }
+
+  const savedId = await saveGradeExam(
+    "grade_9",
+    {
+      title,
+      category: els.examCategoryInput?.value || "دورة امتحانية",
+      order: els.examOrderInput?.value || 1,
+      contentHtml: els.examContentInput?.value || ""
+    },
+    editingExamId
+  );
+
+  resetExamForm();
+  await refreshGrade9Exams();
+  if (els.examSelectAdm) els.examSelectAdm.value = savedId;
+  await refreshExamQuestions();
+  showStatus("تم حفظ النموذج بنجاح.");
+});
+
+els.clearExamFormBtn?.addEventListener("click", resetExamForm);
+
+els.addExamQuestionBtn?.addEventListener("click", async () => {
+  const examId = els.examSelectAdm?.value;
+  const questionText = els.examQTextInput?.value.trim();
+  const options = (els.examQOptionsInput?.value || "")
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const correctAnswer = els.examQCorrectInput?.value.trim();
+
+  if (!examId || !questionText || !correctAnswer) {
+    showStatus("اختر النموذج وأدخل نص السؤال والإجابة الصحيحة.", "error");
+    return;
+  }
+
+  await addExamQuestion("grade_9", examId, {
+    questionText,
+    type: "mcq",
+    options,
+    correctAnswer,
+    difficulty: "متوسط",
+    source: "manual"
+  });
+
+  if (els.examQTextInput) els.examQTextInput.value = "";
+  if (els.examQOptionsInput) els.examQOptionsInput.value = "";
+  if (els.examQCorrectInput) els.examQCorrectInput.value = "";
+  await refreshExamQuestions();
+  showStatus("تمت إضافة السؤال إلى النموذج.");
+});
+
+els.examSelectAdm?.addEventListener("change", refreshExamQuestions);
 
 els.admGrade?.addEventListener("change", refreshBooks);
 els.admBook?.addEventListener("change", refreshUnits);

@@ -4,7 +4,9 @@ import {
   getBooks,
   getUnits,
   getLessons,
-  getLessonQuestions
+  getLessonQuestions,
+  getGradeExams,
+  getExamQuestions
 } from "./db-service.js";
 import { renderMath } from "./docx-math.js";
 
@@ -25,6 +27,15 @@ const els = {
   regPassword: document.getElementById("regPassword"),
   registerBtn: document.getElementById("registerBtn"),
   breadcrumbBar: document.getElementById("breadcrumbBar"),
+  grade9ModeBar: document.getElementById("grade9ModeBar"),
+  modeLessonsBtn: document.getElementById("modeLessonsBtn"),
+  modeExamsBtn: document.getElementById("modeExamsBtn"),
+  curriculumSection: document.getElementById("curriculumSection"),
+  grade9ExamsSection: document.getElementById("grade9ExamsSection"),
+  examSelectStudent: document.getElementById("examSelectStudent"),
+  examViewerContent: document.getElementById("examViewerContent"),
+  startExamQuizBtn: document.getElementById("startExamQuizBtn"),
+  examQuizRunner: document.getElementById("examQuizRunner"),
   gradeSelect: document.getElementById("gradeSelect"),
   bookSelect: document.getElementById("bookSelect"),
   unitSelect: document.getElementById("unitSelect"),
@@ -47,7 +58,9 @@ let currentGrades = [];
 let currentBooks = [];
 let currentUnits = [];
 let currentLessons = [];
+let currentExams = [];
 let activeQuizQuestions = [];
+let activeExamQuizQuestions = [];
 let currentUserProfile = null;
 
 function escapeHtml(str = "") {
@@ -79,6 +92,27 @@ function clearStatus() {
   els.statusBox.className = "status-msg";
   els.statusBox.textContent = "";
 }
+
+function syncGrade9ModeBar() {
+  const isAdmin = currentUserProfile?.role === "admin";
+  const isGrade9 = els.gradeSelect?.value === "grade_9" || (!isAdmin && currentUserProfile?.gradeId === "grade_9");
+  els.grade9ModeBar?.classList.toggle("hidden", !isGrade9);
+  if (!isGrade9) {
+    els.curriculumSection?.classList.remove("hidden");
+    els.grade9ExamsSection?.classList.add("hidden");
+  }
+}
+
+els.modeLessonsBtn?.addEventListener("click", () => {
+  els.curriculumSection?.classList.remove("hidden");
+  els.grade9ExamsSection?.classList.add("hidden");
+});
+
+els.modeExamsBtn?.addEventListener("click", async () => {
+  els.curriculumSection?.classList.add("hidden");
+  els.grade9ExamsSection?.classList.remove("hidden");
+  await loadGrade9ExamsForStudent();
+});
 
 els.loginBtn?.addEventListener("click", async () => {
   clearStatus();
@@ -170,6 +204,7 @@ async function loadGrades(preferredGradeId = "") {
       }
     }
 
+    syncGrade9ModeBar();
     await loadBooks();
   } catch (err) {
     showStatus(`تعذر تحميل الصفوف الدراسية (${err?.code || "error"}).`, "error");
@@ -178,6 +213,7 @@ async function loadGrades(preferredGradeId = "") {
 
 async function loadBooks() {
   const gradeId = els.gradeSelect.value;
+  syncGrade9ModeBar();
   els.bookSelect.innerHTML = "";
   els.unitSelect.innerHTML = "";
   els.lessonSelect.innerHTML = "";
@@ -406,6 +442,111 @@ function renderQuizForm() {
     }
   });
 }
+
+/* ================= نماذج امتحانية ودورات الصف التاسع ================= */
+
+async function loadGrade9ExamsForStudent() {
+  if (!els.examSelectStudent || !els.examViewerContent) return;
+  els.examViewerContent.innerHTML = "<p>جاري تحميل النماذج والدورات...</p>";
+  if (els.examQuizRunner) els.examQuizRunner.innerHTML = "";
+
+  try {
+    currentExams = await getGradeExams("grade_9");
+    if (!currentExams.length) {
+      els.examSelectStudent.innerHTML = `<option value="">لا توجد نماذج أو دورات مضافة بعد</option>`;
+      els.examViewerContent.innerHTML = "<p>لم يضف الأستاذ نماذج امتحانية بعد.</p>";
+      return;
+    }
+
+    els.examSelectStudent.innerHTML = currentExams
+      .map((e) => `<option value="${e.id}">${escapeHtml(e.title)} (${escapeHtml(e.category || "نموذج")})</option>`)
+      .join("");
+
+    await renderSelectedGrade9Exam();
+  } catch (err) {
+    els.examViewerContent.innerHTML = `<div class="status-msg show error">تعذر تحميل النماذج (${escapeHtml(err?.code || "error")}).</div>`;
+  }
+}
+
+async function renderSelectedGrade9Exam() {
+  if (!els.examViewerContent) return;
+  if (els.examQuizRunner) els.examQuizRunner.innerHTML = "";
+  const exam = currentExams.find((e) => e.id === els.examSelectStudent?.value);
+  if (!exam) {
+    els.examViewerContent.innerHTML = "<p>اختر نموذجاً لعرضه.</p>";
+    return;
+  }
+  els.examViewerContent.innerHTML = exam.contentHtml || "<p>لا يوجد نص مرفق لهذا النموذج، يمكنك بدء اختبار الأسئلة مباشرة.</p>";
+  await renderMath(els.examViewerContent);
+}
+
+async function startGrade9ExamQuiz() {
+  if (!els.examQuizRunner) return;
+  const examId = els.examSelectStudent?.value;
+  if (!examId) return;
+
+  els.examQuizRunner.innerHTML = "<p>جاري تحميل أسئلة النموذج...</p>";
+  try {
+    const questions = await getExamQuestions("grade_9", examId);
+    if (!questions.length) {
+      els.examQuizRunner.innerHTML = `<div class="status-msg show info">لا توجد أسئلة مضافة لهذا النموذج بعد.</div>`;
+      return;
+    }
+
+    activeExamQuizQuestions = questions;
+    els.examQuizRunner.innerHTML =
+      activeExamQuizQuestions
+        .map(
+          (q, idx) => `
+          <div class="list-item" style="display:block">
+            <p><strong>س${idx + 1}:</strong> ${q.questionText}</p>
+            ${(q.options || [])
+              .map(
+                (opt) => `
+              <label style="font-weight:400">
+                <input type="radio" name="exam_q_${idx}" value="${escapeHtml(opt)}" style="width:auto;margin-left:6px" />
+                ${escapeHtml(opt)}
+              </label>`
+              )
+              .join("")}
+          </div>`
+        )
+        .join("") +
+      `<button id="submitExamQuizBtn" type="button" class="btn btn-accent" style="margin-top:10px">تسليم اختبار النموذج</button>
+       <div id="examQuizReviewBox" style="margin-top:12px"></div>`;
+
+    await renderMath(els.examQuizRunner);
+
+    document.getElementById("submitExamQuizBtn")?.addEventListener("click", async () => {
+      let score = 0;
+      const rows = activeExamQuizQuestions.map((q, idx) => {
+        const chosenInput = els.examQuizRunner.querySelector(`input[name="exam_q_${idx}"]:checked`);
+        const chosen = chosenInput ? chosenInput.value : "";
+        const correct = (q.correctAnswer || "").trim();
+        const isCorrect = Boolean(chosen && chosen.trim() === correct);
+        if (isCorrect) score++;
+
+        return `
+          <div class="list-item" style="display:block;border-right:4px solid ${isCorrect ? "#0d9488" : "#b91c1c"}">
+            <p><strong>س${idx + 1}:</strong> ${q.questionText}</p>
+            <div>إجابتك: <strong>${chosen ? escapeHtml(chosen) : "لم تُجب"}</strong></div>
+            <div>الإجابة الصحيحة: <strong>${escapeHtml(correct)}</strong></div>
+          </div>`;
+      });
+
+      const reviewBox = document.getElementById("examQuizReviewBox");
+      if (reviewBox) {
+        reviewBox.innerHTML = `<div class="status-msg show info"><strong>نتيجة النموذج: ${score} من ${activeExamQuizQuestions.length}</strong></div>${rows.join("")}`;
+        await renderMath(reviewBox);
+      }
+    });
+  } catch (err) {
+    els.examQuizRunner.innerHTML = `<div class="status-msg show error">تعذر تحميل أسئلة النموذج (${escapeHtml(err?.code || "error")}).</div>`;
+  }
+}
+
+els.examSelectStudent?.addEventListener("change", renderSelectedGrade9Exam);
+els.startExamQuizBtn?.addEventListener("click", startGrade9ExamQuiz);
 
 els.gradeSelect?.addEventListener("change", () => {
   if (currentUserProfile?.role !== "admin" && currentUserProfile?.gradeId) {

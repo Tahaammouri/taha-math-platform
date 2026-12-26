@@ -183,6 +183,63 @@ export async function deleteLessonQuestion(gradeId, unitId, lessonId, questionId
   );
 }
 
+/* ================= نماذج امتحانية ودورات الصف التاسع ================= */
+
+export async function getGradeExams(gradeId = "grade_9") {
+  const q = query(collection(db, "grades", gradeId, "exams"), orderBy("order", "asc"));
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+export async function saveGradeExam(gradeId = "grade_9", examData, examId = null) {
+  const payload = {
+    title: (examData.title || "").trim(),
+    category: (examData.category || "دورة امتحانية").trim(),
+    yearOrTerm: (examData.yearOrTerm || "").trim(),
+    order: Number(examData.order) || 1,
+    contentHtml: examData.contentHtml || "",
+    updatedAt: serverTimestamp()
+  };
+
+  if (examId) {
+    await updateDoc(doc(db, "grades", gradeId, "exams", examId), payload);
+    return examId;
+  }
+  payload.createdAt = serverTimestamp();
+  const ref = await addDoc(collection(db, "grades", gradeId, "exams"), payload);
+  return ref.id;
+}
+
+export async function deleteGradeExam(gradeId = "grade_9", examId) {
+  await deleteDoc(doc(db, "grades", gradeId, "exams", examId));
+}
+
+export async function getExamQuestions(gradeId = "grade_9", examId) {
+  const snap = await getDocs(collection(db, "grades", gradeId, "exams", examId, "questions"));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+export async function addExamQuestion(gradeId = "grade_9", examId, questionData) {
+  const ref = await addDoc(
+    collection(db, "grades", gradeId, "exams", examId, "questions"),
+    {
+      questionText: (questionData.questionText || "").trim(),
+      imageUrl: (questionData.imageUrl || "").trim(),
+      type: questionData.type || "mcq",
+      options: Array.isArray(questionData.options) ? questionData.options : [],
+      correctAnswer: (questionData.correctAnswer || "").trim(),
+      difficulty: questionData.difficulty || "متوسط",
+      source: questionData.source || "manual",
+      createdAt: serverTimestamp()
+    }
+  );
+  return ref.id;
+}
+
+export async function deleteExamQuestion(gradeId = "grade_9", examId, questionId) {
+  await deleteDoc(doc(db, "grades", gradeId, "exams", examId, "questions", questionId));
+}
+
 /* ================= المستخدمون والإعدادات ================= */
 
 export async function getAllUsers() {
